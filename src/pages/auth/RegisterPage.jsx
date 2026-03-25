@@ -1,0 +1,165 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Zap, Check, ArrowRight, ArrowLeft, Heart } from 'lucide-react'
+
+const steps = ['Account', 'Charity', 'Plan']
+const charities = ['Cancer Research UK', 'Mind Mental Health', "St. Jude's Children", 'Macmillan Cancer', 'British Heart Foundation', 'Age UK']
+
+export default function RegisterPage() {
+  const [step, setStep] = useState(0)
+  const [chosen, setChosen] = useState('')
+  const [pct, setPct] = useState(10)
+
+  return (
+    <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', flexDirection: 'column' }}>
+      {/* Mini Nav */}
+      <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--border)' }}>
+        <Link to="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Zap size={16} color="#000" fill="#000" />
+          </div>
+          <span style={{ fontFamily: 'var(--font-head)', fontWeight: 800, fontSize: '1.1rem' }}>GolfDraw</span>
+        </Link>
+      </div>
+
+      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '48px 24px' }}>
+        <div style={{ width: '100%', maxWidth: 520 }}>
+          {/* Step indicator */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 36 }}>
+            {steps.map((s, i) => (
+              <div key={s} style={{ display: 'flex', alignItems: 'center', gap: 8, flex: i < steps.length - 1 ? 1 : undefined }}>
+                <div style={{
+                  width: 28, height: 28, borderRadius: '50%',
+                  background: i <= step ? 'var(--accent)' : 'var(--bg-card)',
+                  border: `1px solid ${i <= step ? 'var(--accent)' : 'var(--border)'}`,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  fontSize: '0.75rem', fontWeight: 700,
+                  color: i <= step ? '#000' : 'var(--muted)',
+                  flexShrink: 0,
+                }}>
+                  {i < step ? <Check size={13} /> : i + 1}
+                </div>
+                <span style={{ fontSize: '0.82rem', fontWeight: i === step ? 600 : 400, color: i === step ? 'var(--text)' : 'var(--muted)' }}>
+                  {s}
+                </span>
+                {i < steps.length - 1 && <div style={{ flex: 1, height: 1, background: i < step ? 'var(--accent)' : 'var(--border)' }} />}
+              </div>
+            ))}
+          </div>
+
+          {/* Step 0: Account */}
+          {step === 0 && (
+            <div>
+              <h1 style={{ fontFamily: 'var(--font-head)', fontWeight: 800, fontSize: '1.8rem', marginBottom: 6 }}>Create your account</h1>
+              <p style={{ color: 'var(--muted)', fontSize: '0.875rem', marginBottom: 28 }}>Let's get you set up in 3 quick steps.</p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <div className="grid-2" style={{ gap: 14 }}>
+                  <div className="form-group">
+                    <label className="form-label">First Name</label>
+                    <input className="input" placeholder="John" />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Last Name</label>
+                    <input className="input" placeholder="Smith" />
+                  </div>
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Email Address</label>
+                  <input className="input" type="email" placeholder="john@example.com" />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Password</label>
+                  <input className="input" type="password" placeholder="Min. 8 characters" />
+                </div>
+                <button className="btn btn-primary" style={{ justifyContent: 'center', marginTop: 8 }} onClick={() => setStep(1)}>
+                  Continue <ArrowRight size={17} />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Step 1: Charity */}
+          {step === 1 && (
+            <div>
+              <h1 style={{ fontFamily: 'var(--font-head)', fontWeight: 800, fontSize: '1.8rem', marginBottom: 6 }}>Choose Your Charity</h1>
+              <p style={{ color: 'var(--muted)', fontSize: '0.875rem', marginBottom: 24 }}>Minimum 10% of your subscription goes here every month.</p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 24 }}>
+                {charities.map(c => (
+                  <button
+                    key={c}
+                    onClick={() => setChosen(c)}
+                    style={{
+                      background: chosen === c ? 'var(--accent-dim)' : 'var(--bg-card)',
+                      border: `1px solid ${chosen === c ? 'rgba(0,255,136,0.35)' : 'var(--border)'}`,
+                      borderRadius: 10, padding: '14px 18px',
+                      display: 'flex', alignItems: 'center', gap: 12,
+                      color: 'var(--text)', cursor: 'pointer', textAlign: 'left', width: '100%',
+                    }}
+                  >
+                    <div style={{ width: 34, height: 34, borderRadius: 8, background: 'var(--accent-dim)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <Heart size={16} color="var(--accent)" />
+                    </div>
+                    <span style={{ flex: 1, fontSize: '0.9rem', fontWeight: 500 }}>{c}</span>
+                    {chosen === c && <Check size={16} color="var(--accent)" />}
+                  </button>
+                ))}
+              </div>
+              <div className="form-group" style={{ marginBottom: 20 }}>
+                <label className="form-label">Contribution: {pct}% of your subscription</label>
+                <input type="range" min={10} max={50} value={pct} onChange={e => setPct(Number(e.target.value))}
+                  style={{ width: '100%', accentColor: 'var(--accent)' }} />
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--muted)' }}>
+                  <span>10% (min)</span><span>50%</span>
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 12 }}>
+                <button className="btn btn-outline" onClick={() => setStep(0)}><ArrowLeft size={16} /> Back</button>
+                <button className="btn btn-primary" style={{ flex: 1, justifyContent: 'center' }} onClick={() => setStep(2)}>
+                  Continue <ArrowRight size={17} />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Step 2: Plan */}
+          {step === 2 && (
+            <div>
+              <h1 style={{ fontFamily: 'var(--font-head)', fontWeight: 800, fontSize: '1.8rem', marginBottom: 6 }}>Pick Your Plan</h1>
+              <p style={{ color: 'var(--muted)', fontSize: '0.875rem', marginBottom: 28 }}>You'll be redirected to Stripe to complete your payment securely.</p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 24 }}>
+                {[
+                  { name: 'Monthly Plan', price: '£9.99/mo', desc: 'Flexible, cancel anytime' },
+                  { name: 'Yearly Plan', price: '£99/yr', desc: '2 months FREE — best value', popular: true },
+                ].map(p => (
+                  <div key={p.name} className="card" style={{ border: p.popular ? '1px solid rgba(0,255,136,0.35)' : undefined, cursor: 'pointer' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div>
+                        {p.popular && <div style={{ fontSize: '0.7rem', color: 'var(--accent)', fontWeight: 600, marginBottom: 4 }}>BEST VALUE</div>}
+                        <div style={{ fontWeight: 600 }}>{p.name}</div>
+                        <div style={{ fontSize: '0.83rem', color: 'var(--muted)', marginTop: 3 }}>{p.desc}</div>
+                      </div>
+                      <div style={{ fontFamily: 'var(--font-head)', fontWeight: 800, fontSize: '1.3rem', color: p.popular ? 'var(--accent)' : 'var(--text)' }}>{p.price}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div style={{ background: 'var(--accent-dim)', borderRadius: 10, padding: '12px 16px', fontSize: '0.82rem', color: 'var(--muted)', marginBottom: 20 }}>
+                ✓ Charity: <strong style={{ color: 'var(--text)' }}>{chosen || 'Cancer Research UK'}</strong> — <strong style={{ color: 'var(--accent)' }}>{pct}%</strong> of subscription
+              </div>
+              <div style={{ display: 'flex', gap: 12 }}>
+                <button className="btn btn-outline" onClick={() => setStep(1)}><ArrowLeft size={16} /> Back</button>
+                <Link to="/dashboard" className="btn btn-primary" style={{ flex: 1, justifyContent: 'center' }}>
+                  Go to Stripe Checkout <ArrowRight size={17} />
+                </Link>
+              </div>
+            </div>
+          )}
+
+          <p style={{ textAlign: 'center', marginTop: 24, fontSize: '0.83rem', color: 'var(--muted)' }}>
+            Already have an account? <Link to="/login" style={{ color: 'var(--accent)', fontWeight: 600 }}>Log in</Link>
+          </p>
+        </div>
+      </div>
+    </div>
+  )
+}
