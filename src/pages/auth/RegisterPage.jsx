@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Zap, Check, ArrowRight, ArrowLeft, Heart } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Zap, Check, ArrowRight, ArrowLeft, Heart, Loader2 } from 'lucide-react'
+import { useAuth } from '../../contexts/AuthContext'
 
 const steps = ['Account', 'Charity', 'Plan']
 const charities = ['Cancer Research UK', 'Mind Mental Health', "St. Jude's Children", 'Macmillan Cancer', 'British Heart Foundation', 'Age UK']
@@ -9,6 +10,33 @@ export default function RegisterPage() {
   const [step, setStep] = useState(0)
   const [chosen, setChosen] = useState('')
   const [pct, setPct] = useState(10)
+  
+  // Form State
+  const [fName, setFName] = useState('')
+  const [lName, setLName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [plan, setPlan] = useState('monthly')
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  const { signup } = useAuth()
+  const navigate = useNavigate()
+
+  async function handleCompleteRegistration() {
+    if (!chosen) { setError('Please go back and select a charity.'); return; }
+    try {
+      setError('')
+      setLoading(true)
+      // Call Firebase Auth + Firestore user creation
+      await signup(email, password, `${fName} ${lName}`.trim(), plan)
+      // For now, bypass Stripe and drop them into the dashboard directly
+      navigate('/dashboard')
+    } catch (err) {
+      setError(err.message)
+      setLoading(false)
+    }
+  }
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', flexDirection: 'column' }}>
@@ -56,22 +84,36 @@ export default function RegisterPage() {
                 <div className="grid-2" style={{ gap: 14 }}>
                   <div className="form-group">
                     <label className="form-label">First Name</label>
-                    <input className="input" placeholder="John" />
+                    <input className="input" placeholder="John" value={fName} onChange={e => setFName(e.target.value)} />
                   </div>
                   <div className="form-group">
                     <label className="form-label">Last Name</label>
-                    <input className="input" placeholder="Smith" />
+                    <input className="input" placeholder="Smith" value={lName} onChange={e => setLName(e.target.value)} />
                   </div>
                 </div>
                 <div className="form-group">
                   <label className="form-label">Email Address</label>
-                  <input className="input" type="email" placeholder="john@example.com" />
+                  <input className="input" type="email" placeholder="john@example.com" value={email} onChange={e => setEmail(e.target.value)} />
                 </div>
                 <div className="form-group">
                   <label className="form-label">Password</label>
-                  <input className="input" type="password" placeholder="Min. 8 characters" />
+                  <input className="input" type="password" placeholder="Min. 8 characters" value={password} onChange={e => setPassword(e.target.value)} />
                 </div>
-                <button className="btn btn-primary" style={{ justifyContent: 'center', marginTop: 8 }} onClick={() => setStep(1)}>
+                
+                {error && <div style={{ color: 'red', fontSize: '0.85rem' }}>{error}</div>}
+                
+                <button 
+                  className="btn btn-primary" 
+                  style={{ justifyContent: 'center', marginTop: 8 }} 
+                  onClick={() => {
+                    if(!fName || !lName || !email || password.length < 6) {
+                      setError('Please fill all fields and password > 6 chars.')
+                      return;
+                    }
+                    setError('')
+                    setStep(1)
+                  }}
+                >
                   Continue <ArrowRight size={17} />
                 </button>
               </div>
@@ -128,10 +170,19 @@ export default function RegisterPage() {
               <p style={{ color: 'var(--muted)', fontSize: '0.875rem', marginBottom: 28 }}>You'll be redirected to Stripe to complete your payment securely.</p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 24 }}>
                 {[
-                  { name: 'Monthly Plan', price: '£9.99/mo', desc: 'Flexible, cancel anytime' },
-                  { name: 'Yearly Plan', price: '£99/yr', desc: '2 months FREE — best value', popular: true },
+                  { id: 'monthly', name: 'Monthly Plan', price: '£9.99/mo', desc: 'Flexible, cancel anytime' },
+                  { id: 'yearly', name: 'Yearly Plan', price: '£89.99/yr', desc: '2 months FREE — best value', popular: true },
                 ].map(p => (
-                  <div key={p.name} className="card" style={{ border: p.popular ? '1px solid rgba(0,255,136,0.35)' : undefined, cursor: 'pointer' }}>
+                  <div 
+                    key={p.name} 
+                    className="card" 
+                    onClick={() => setPlan(p.id)}
+                    style={{ 
+                      border: plan === p.id ? '1.5px solid var(--primary)' : '1px solid var(--border)', 
+                      background: plan === p.id ? 'var(--green-dim)' : 'var(--bg-card)',
+                      cursor: 'pointer' 
+                    }}
+                  >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <div>
                         {p.popular && <div style={{ fontSize: '0.7rem', color: 'var(--accent)', fontWeight: 600, marginBottom: 4 }}>BEST VALUE</div>}
@@ -146,11 +197,19 @@ export default function RegisterPage() {
               <div style={{ background: 'var(--accent-dim)', borderRadius: 10, padding: '12px 16px', fontSize: '0.82rem', color: 'var(--muted)', marginBottom: 20 }}>
                 ✓ Charity: <strong style={{ color: 'var(--text)' }}>{chosen || 'Cancer Research UK'}</strong> — <strong style={{ color: 'var(--accent)' }}>{pct}%</strong> of subscription
               </div>
+              
+              {error && <div style={{ color: 'red', fontSize: '0.85rem', marginBottom: 16 }}>{error}</div>}
+
               <div style={{ display: 'flex', gap: 12 }}>
                 <button className="btn btn-outline" onClick={() => setStep(1)}><ArrowLeft size={16} /> Back</button>
-                <Link to="/dashboard" className="btn btn-primary" style={{ flex: 1, justifyContent: 'center' }}>
-                  Go to Stripe Checkout <ArrowRight size={17} />
-                </Link>
+                <button 
+                  disabled={loading}
+                  className="btn btn-primary" 
+                  style={{ flex: 1, justifyContent: 'center' }}
+                  onClick={handleCompleteRegistration}
+                >
+                  {loading ? <Loader2 size={17} className="spin" /> : <>Complete Signup & Pay <ArrowRight size={17} /></>}
+                </button>
               </div>
             </div>
           )}

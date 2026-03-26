@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap');
 
 /* ─── CSS Variables — Green & Gold Light Theme ──────────── */
 :root {
@@ -19,8 +19,8 @@
   --shadow-lg:    0 8px 40px rgba(21,62,53,0.14);
   --radius:       14px;
   --radius-lg:    24px;
-  --font-head:    'Syne', sans-serif;
-  --font-body:    'DM Sans', sans-serif;
+  --font-head:    'Cormorant Garamond', serif;
+  --font-body:    'Inter', sans-serif;
   --transition:   0.25s ease;
 }
 
@@ -277,16 +277,17 @@ h1, h2, h3, h4, h5, h6 {
 
 /* ── Flip: vertical card flip ─────────────────────────── */
 @keyframes pageFlip {
-  0%   { transform: perspective(900px) rotateX(0deg);    opacity: 1; }
-  45%  { transform: perspective(900px) rotateX(-90deg);  opacity: 0.4; }
-  100% { transform: perspective(900px) rotateX(-180deg); opacity: 0; }
+  0%   { transform: perspective(1200px) rotateX(0deg) scale(1); opacity: 1; }
+  40%  { transform: perspective(1200px) rotateX(-70deg) scale(0.92); opacity: 0.8; }
+  100% { transform: perspective(1200px) rotateX(-180deg) scale(1); opacity: 0; }
 }
 .intro-wrapper.flipping {
-  animation: pageFlip 0.75s cubic-bezier(0.55, 0, 0.45, 1) forwards;
+  animation: pageFlip 0.9s cubic-bezier(0.65, 0, 0.35, 1) forwards;
 }
 .home-flip-exit {
-  animation: pageFlip 0.75s cubic-bezier(0.55, 0, 0.45, 1) forwards;
+  animation: pageFlip 0.9s cubic-bezier(0.65, 0, 0.35, 1) forwards;
   background: var(--bg);
+  transform-style: preserve-3d;
   transform-origin: center center;
 }
 

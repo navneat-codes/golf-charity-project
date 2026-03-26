@@ -1,9 +1,31 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Eye, EyeOff, Zap, ArrowRight } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Eye, EyeOff, Zap, ArrowRight, Loader2 } from 'lucide-react'
+import { useAuth } from '../../contexts/AuthContext'
 
 export default function LoginPage() {
   const [show, setShow] = useState(false)
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+  
+  const { login } = useAuth()
+  const navigate = useNavigate()
+
+  async function handleLogin(e) {
+    e.preventDefault()
+    try {
+      setError('')
+      setLoading(true)
+      await login(email, password)
+      navigate('/dashboard')
+    } catch (err) {
+      setError('Failed to log in: ' + err.message)
+      setLoading(false)
+    }
+  }
+
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg)' }}>
       {/* Mini Navbar */}
@@ -24,15 +46,22 @@ export default function LoginPage() {
             <p style={{ color: 'var(--muted)', fontSize: '0.9rem' }}>Log in to your GolfDraw account</p>
           </div>
 
-          <form style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+          <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             <div className="form-group">
               <label className="form-label">Email address</label>
-              <input className="input" type="email" placeholder="you@example.com" />
+              <input 
+                className="input" type="email" placeholder="you@example.com" required
+                value={email} onChange={e => setEmail(e.target.value)} 
+              />
             </div>
             <div className="form-group">
               <label className="form-label">Password</label>
               <div style={{ position: 'relative' }}>
-                <input className="input" type={show ? 'text' : 'password'} placeholder="••••••••" style={{ paddingRight: 44 }} />
+                <input 
+                  className="input" type={show ? 'text' : 'password'} placeholder="••••••••" required
+                  style={{ paddingRight: 44 }} 
+                  value={password} onChange={e => setPassword(e.target.value)}
+                />
                 <button
                   type="button"
                   onClick={() => setShow(!show)}
@@ -43,13 +72,15 @@ export default function LoginPage() {
               </div>
             </div>
 
+            {error && <div style={{ color: 'red', fontSize: '0.85rem' }}>{error}</div>}
+
             <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
               <Link to="/" style={{ fontSize: '0.83rem', color: 'var(--accent)' }}>Forgot password?</Link>
             </div>
 
-            <Link to="/dashboard" className="btn btn-primary btn-lg" style={{ justifyContent: 'center', marginTop: 4 }}>
-              Log In <ArrowRight size={18} />
-            </Link>
+            <button disabled={loading} type="submit" className="btn btn-primary btn-lg" style={{ justifyContent: 'center', marginTop: 4 }}>
+              {loading ? <Loader2 size={18} className="spin" /> : <>Log In <ArrowRight size={18} /></>}
+            </button>
 
             <Link to="/admin" className="btn btn-outline" style={{ justifyContent: 'center', fontSize: '0.83rem' }}>
               Log In as Admin (Demo)

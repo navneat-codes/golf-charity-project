@@ -37,7 +37,7 @@ export default function IntroScreen() {
     if (videoRef.current) videoRef.current.pause()
     setPhase('flipping')
     // Navigate to HOME (scrollable landing page) after flip
-    setTimeout(() => navigate('/home'), 760)
+    setTimeout(() => navigate('/home'), 900)
   }
 
   const handleStart = () => {

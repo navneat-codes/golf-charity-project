@@ -70,8 +70,8 @@ export default function HomePage() {
     if (isPlaying && !isFlipping && e.target.currentTime >= 4) {
       e.target.pause()
       setIsFlipping(true)
-      // Wait for flip animation to finish (0.75s) then route
-      setTimeout(() => navigate('/login'), 750)
+      // Wait for flip animation to finish (0.9s) then route
+      setTimeout(() => navigate('/login'), 900)
     }
   }
 
@@ -79,91 +79,127 @@ export default function HomePage() {
     <div className={isFlipping ? 'home-flip-exit' : ''}>
 
       {/* ═══════════════════════════════════════════════════════
-          HERO — Full-viewport video, scroll for content
+          HERO — Ultra Premium, Emotion-driven, Non-cliché
       ═══════════════════════════════════════════════════════ */}
       <section style={{
         position: 'relative',
         width: '100%',
-        height: '100vh',
-        minHeight: 600,
+        minHeight: '100vh',
+        background: 'radial-gradient(120% 100% at 50% 0%, #ffffff 0%, #EEF2F0 100%)',
         overflow: 'hidden',
         display: 'flex',
+        flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
+        padding: '120px 24px 80px',
       }}>
-        {/* Video fills the full section */}
-        <video
-          ref={videoRef}
-          src={ballVideo}
-          muted playsInline
-          onTimeUpdate={handleTimeUpdate}
-          style={{
-            position: 'absolute', inset: 0,
-            width: '100%', height: '100%',
-            objectFit: 'cover',
-            zIndex: 0,
-          }}
-        />
-
-        {/* Dark overlay for readability (hides when playing) */}
+        {/* Soft elegant glow in background */}
         <div style={{
-          position: 'absolute', inset: 0, zIndex: 1,
-          background: 'linear-gradient(160deg, rgba(21,62,53,0.82) 0%, rgba(21,62,53,0.65) 60%, rgba(0,0,0,0.45) 100%)',
-          opacity: isPlaying ? 0 : 1,
-          transition: 'opacity 0.5s',
-          pointerEvents: isPlaying ? 'none' : 'auto'
+          position: 'absolute', top: '-10%', left: '50%', transform: 'translateX(-50%)',
+          width: '80%', height: '60%', background: 'radial-gradient(ellipse, rgba(30,111,92,0.06) 0%, transparent 70%)',
+          zIndex: 0, pointerEvents: 'none',
         }} />
 
-        {/* Hero content */}
-        <div style={{ 
-          position: 'relative', zIndex: 2, textAlign: 'center', padding: '0 24px', maxWidth: 720,
-          opacity: isPlaying ? 0 : 1,
-          transition: 'opacity 0.4s',
-          pointerEvents: isPlaying ? 'none' : 'auto'
-        }}>
-
-
-          <h1 style={{
-            fontFamily: 'var(--font-head)', fontWeight: 800,
-            fontSize: 'clamp(3.5rem, 8vw, 6.5rem)',
-            color: '#fff', lineHeight: 1.05,
-            letterSpacing: '-2px', marginBottom: 40,
-            textShadow: '0 4px 40px rgba(0,0,0,0.4)',
+        <div style={{ position: 'relative', zIndex: 2, textAlign: 'center', width: '100%', maxWidth: 1000 }}>
+          
+          <div style={{ 
+            animation: 'fadeInUp 0.8s ease-out forwards',
+            opacity: isPlaying ? 0 : 1, transition: 'opacity 0.6s'
           }}>
-            Play for charity.
-          </h1>
-
-          <div style={{ display: 'flex', gap: 14, justifyContent: 'center', flexWrap: 'wrap', marginBottom: 40 }}>
-            <button onClick={handleStartVideo} className="btn-gold" style={{
-              display: 'inline-flex', alignItems: 'center', gap: 10,
-              padding: '20px 52px', borderRadius: 50,
-              background: '#D4AF37', color: '#1A1A1A',
-              fontFamily: 'var(--font-head)', fontWeight: 800,
-              fontSize: '1.25rem', border: 'none', cursor: 'pointer',
-              boxShadow: '0 6px 32px rgba(212,175,55,0.4)',
-              transition: 'all 0.2s',
-            }}>Start</button>
+            <h1 style={{
+              fontFamily: 'var(--font-head)', fontWeight: 600,
+              fontSize: 'clamp(3.5rem, 8vw, 7.5rem)',
+              color: 'var(--primary-dark)', lineHeight: 0.95,
+              letterSpacing: '-0.03em', marginBottom: 24,
+            }}>
+              Play for charity.
+            </h1>
+            
+            <p style={{
+              fontFamily: 'var(--font-body)',
+              color: 'var(--muted)', fontSize: 'clamp(1.05rem, 2vw, 1.35rem)',
+              lineHeight: 1.6, maxWidth: 600, margin: '0 auto 48px',
+              fontWeight: 400,
+            }}>
+              A new era of giving. Your game funds the causes you care about, while you play for monthly rewards. Not your traditional golf club.
+            </p>
           </div>
 
-          {/* Trust signals */}
-          <div style={{ display: 'flex', gap: 24, justifyContent: 'center', flexWrap: 'wrap' }}>
-            {['UK Regulated', '10% min to Charity', 'Cancel Anytime'].map(t => (
-              <div key={t} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <CheckCircle size={14} color="#D4AF37" />
-                <span style={{ color: 'rgba(255,255,255,0.6)', fontSize: '0.82rem' }}>{t}</span>
+          {/* Elegant Interactive Video Container */}
+          <div style={{
+            position: 'relative',
+            width: '100%', maxWidth: isPlaying ? '100%' : 780,
+            margin: '0 auto',
+            aspectRatio: '16/9',
+            borderRadius: isPlaying ? 0 : 32,
+            overflow: 'hidden',
+            boxShadow: isPlaying ? 'none' : '0 30px 60px rgba(21,62,53,0.15)',
+            transition: 'all 0.8s cubic-bezier(0.65, 0, 0.35, 1)',
+            transform: isPlaying ? 'scale(1.05)' : 'scale(1)',
+            zIndex: 10,
+          }}>
+            <video
+              ref={videoRef}
+              src={ballVideo}
+              muted playsInline
+              onTimeUpdate={handleTimeUpdate}
+              style={{
+                width: '100%', height: '100%',
+                objectFit: 'cover',
+                filter: isPlaying ? 'none' : 'contrast(1.05) saturate(1.1)',
+                transition: 'filter 0.5s',
+                display: 'block'
+              }}
+            />
+
+            {/* Glassmorphic Play Overlay */}
+            {!isPlaying && (
+              <div 
+                style={{
+                  position: 'absolute', inset: 0,
+                  display: 'flex', flexDirection: 'column',
+                  alignItems: 'center', justifyContent: 'center',
+                  background: 'rgba(21,62,53,0.3)',
+                  backdropFilter: 'blur(4px)',
+                  cursor: 'pointer',
+                  transition: 'background 0.3s',
+                }}
+                onClick={handleStartVideo}
+                onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(21,62,53,0.2)'}
+                onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(21,62,53,0.3)'}
+              >
+                <div style={{
+                  padding: '20px 48px', borderRadius: 50,
+                  background: 'rgba(255,255,255,0.95)',
+                  boxShadow: '0 10px 30px rgba(0,0,0,0.15)',
+                  fontFamily: 'var(--font-head)', fontWeight: 700,
+                  fontSize: '1.25rem', color: 'var(--primary-dark)',
+                  display: 'flex', alignItems: 'center', gap: 12,
+                  transition: 'transform 0.2s',
+                }}
+                onMouseDown={(e) => e.currentTarget.style.transform = 'scale(0.95)'}
+                onMouseUp={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                >
+                  <span style={{ fontSize: '1.4rem', color: 'var(--accent)' }}>✦</span>
+                  Start the Journey
+                </div>
+                <div style={{ marginTop: 16, color: '#fff', fontSize: '0.85rem', letterSpacing: '0.1em', fontWeight: 600, textTransform: 'uppercase' }}>
+                  Watch 4s intro
+                </div>
               </div>
-            ))}
+            )}
           </div>
         </div>
 
-        {/* Scroll indicator */}
+        {/* Subtle Scroll indicator */}
         <div style={{
-          position: 'absolute', bottom: 28, left: '50%', transform: 'translateX(-50%)',
-          zIndex: 2, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
+          position: 'absolute', bottom: 32, left: '50%', transform: 'translateX(-50%)',
+          display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
+          opacity: isPlaying ? 0 : 0.4, transition: 'opacity 0.4s',
           animation: 'float 2.5s ease-in-out infinite',
         }}>
-          <span style={{ color: 'rgba(255,255,255,0.4)', fontSize: '0.72rem', letterSpacing: '0.1em' }}>SCROLL</span>
-          <ChevronDown size={20} color="rgba(255,255,255,0.4)" />
+          <span style={{ color: 'var(--primary-dark)', fontSize: '0.7rem', letterSpacing: '0.15em', fontWeight: 600 }}>DISCOVER</span>
+          <ChevronDown size={18} color="var(--primary-dark)" />
         </div>
       </section>
 
