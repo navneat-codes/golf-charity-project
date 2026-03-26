@@ -1,76 +1,95 @@
-# React + Vite
+# Golf Charity Platform
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Frontend + backend monorepo for the GolfDraw platform.
 
-Currently, two official plugins are available:
+- Frontend: React + Vite
+- Data store: Firebase Firestore
+- Auth flow: database-based user login (stored in `users` collection)
+- Email service: Express + Resend API
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Project Structure
 
-## React Compiler
+- `src/` - React application
+- `src/lib/firebase.js` - Firebase app initialization
+- `src/lib/firebaseClient.js` - Firestore query adapter used across the app
+- `src/lib/platformStats.js` - persisted platform/admin stats snapshots
+- `src/lib/userStats.js` - persisted user dashboard stats snapshots
+- `server/` - Express backend for email notifications
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Environment Setup
 
-## Expanding the ESLint configuration
+Create a local `.env` file using `.env.example`.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
-
-## Email Notification Backend (Resend + Express)
-
-This project now includes a production-ready email notification API in `server/`.
-
-### 1) Environment setup
-
-Create `.env` (or use your existing environment manager) using `.env.example`:
+Required backend env vars:
 
 - `RESEND_API_KEY`
 - `EMAIL_FROM`
-- `PORT`
+- `PORT` (default `4000`)
 - `CORS_ORIGIN`
-- `SUPABASE_URL` (optional, for server-side user lookup)
-- `SUPABASE_SERVICE_ROLE_KEY` (optional, for server-side user lookup)
 
-### 2) Start backend
+Firebase config is currently defined directly in `src/lib/firebase.js`.
+
+## Install
+
+```bash
+npm install
+```
+
+## Run
+
+Frontend:
+
+```bash
+npm run dev
+```
+
+Email backend:
 
 ```bash
 npm run server:dev
 ```
 
-Health endpoint:
+Production build:
 
 ```bash
-GET http://localhost:4000/health
+npm run build
 ```
 
-### 3) Notification endpoints
+## Firebase Collections Used
 
-Base path: `http://localhost:4000/api/notifications`
+The app expects these collections:
+
+- `users`
+- `charities`
+- `draws`
+- `donations`
+- `platform_stats`
+- `user_stats`
+- `signup_events`
+
+## Email Notification API
+
+Base URL: `http://localhost:4000/api/notifications`
+
+Endpoints:
 
 - `POST /system-update`
 - `POST /draw-result`
 - `POST /winner-alert`
-- `POST /winner-alert/by-user-id` (uses Supabase `profiles` table)
-- `POST /draw-result/bulk` (uses Supabase `profiles` table)
 
-Example payload:
+Health:
 
-```json
-{
-  "userEmail": "player@example.com",
-  "userName": "Alex",
-  "message": "Weekly maintenance completes tonight at 11 PM UTC."
-}
-```
+- `GET /health`
 
-### 4) Reusable email utility functions
+## Resend Email Functions
 
-Located in `server/services/emailService.js`:
+Defined in `server/services/emailService.js`:
 
 - `sendSystemUpdateEmail(userEmail, message, userName?)`
 - `sendDrawResultEmail(userEmail, result, userName?)`
 - `sendWinnerEmail(userEmail, prizeDetails, userName?)`
 
-The HTML templates are in:
+Templates:
 
 - `server/templates/baseTemplate.js`
 - `server/templates/notificationTemplates.js`
