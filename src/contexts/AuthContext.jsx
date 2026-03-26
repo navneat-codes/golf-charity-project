@@ -29,8 +29,7 @@ export function AuthProvider({ children }) {
       password: password, // Storing directly in DB as requested
       role: 'user', 
       planType: planType, 
-      isSubscriptionActive: false, 
-      scores: [0, 0, 0, 0, 0], 
+      scores: [], 
       chosenCharityId: 'pending',
       createdAt: new Date().toISOString()
     };
@@ -67,7 +66,7 @@ export function AuthProvider({ children }) {
     
     setCurrentUser(sessionData);
     setUserProfile(data);
-    return sessionData;
+    return data; // Return full DB profile instead of just session
   }
 
   // Logout by clearing local storage
@@ -81,6 +80,26 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     async function checkSession() {
       const stored = localStorage.getItem('golf_session');
+      
+      // Auto-seed admin demo account
+      try {
+        const adminRef = doc(db, 'users', 'admin@test.com');
+        const adminSnap = await getDoc(adminRef);
+        if (!adminSnap.exists()) {
+          await setDoc(adminRef, {
+            name: "Admin User",
+            email: "admin@test.com",
+            password: "admin",
+            role: "admin",
+            planType: "yearly",
+            isSubscriptionActive: true,
+            scores: [0,0,0,0,0],
+            chosenCharityId: 'none',
+            createdAt: new Date().toISOString()
+          })
+        }
+      } catch (e) { console.error("Could not seed admin user", e) }
+
       if (stored) {
         const session = JSON.parse(stored);
         setCurrentUser(session);

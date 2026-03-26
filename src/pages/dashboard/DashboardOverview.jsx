@@ -1,21 +1,32 @@
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { Target, Trophy, Heart, TrendingUp, Clock, ArrowRight, Zap } from 'lucide-react'
-
-const scores = [
-  { value: 32, date: 'Mar 22, 2026' },
-  { value: 28, date: 'Mar 15, 2026' },
-  { value: 35, date: 'Mar 8, 2026' },
-  { value: 41, date: 'Feb 28, 2026' },
-  { value: 22, date: 'Feb 19, 2026' },
-]
-
-const recentDraws = [
-  { month: 'Feb 2026', result: '3-Match', prize: '£48.20', status: 'Paid' },
-  { month: 'Jan 2026', result: 'No Match', prize: '—', status: '—' },
-  { month: 'Dec 2025', result: '4-Match', prize: '£312.80', status: 'Paid' },
-]
+import { Target, Trophy, Heart, TrendingUp, Clock, ArrowRight, Zap, Loader2 } from 'lucide-react'
+import { useAuth } from '../../contexts/AuthContext'
+import { db } from '../../lib/firebase'
+import { collection, query, orderBy, getDocs, limit } from 'firebase/firestore'
 
 export default function DashboardOverview() {
+  const { userProfile } = useAuth()
+  const scores = (userProfile?.scores || []).filter(s => typeof s === 'number' && s > 0)
+  
+  const [draws, setDraws] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    async function loadDraws() {
+      try {
+        const dQuery = query(collection(db, 'draws'), orderBy('createdAt', 'desc'), limit(3))
+        const dSnap = await getDocs(dQuery)
+        const fetchedDraws = []
+        dSnap.forEach(d => fetchedDraws.push({ id: d.id, ...d.data() }))
+        setDraws(fetchedDraws)
+      } catch (e) { console.error(e) }
+      setLoading(false)
+    }
+    loadDraws()
+  }, [])
+
+  if (loading) return <div style={{padding:60, display:'flex', justifyContent:'center'}}><Loader2 className="spin" /></div>
   return (
     <div>
       <div style={{ marginBottom: 32 }}>
@@ -26,10 +37,10 @@ export default function DashboardOverview() {
       {/* Stat cards */}
       <div className="grid-4" style={{ marginBottom: 28 }}>
         {[
-          { icon: Target, label: 'Active Scores', value: '5/5', sub: 'Next: Apr 28', color: 'var(--accent)' },
-          { icon: Trophy, label: 'Total Winnings', value: '£361', sub: 'All-time', color: 'var(--gold)' },
-          { icon: Heart, label: 'Charity Total', value: '£43.10', sub: 'Cancer Research UK', color: '#ef4444' },
-          { icon: TrendingUp, label: 'Draw Streak', value: '5 months', sub: 'No missed entries', color: 'var(--accent)' },
+          { icon: Target, label: 'Active Scores', value: `${scores.length}/5`, sub: scores.length===5?'Entered in draw':'Log more scores', color: 'var(--accent)' },
+          { icon: Trophy, label: 'Total Winnings', value: 'Pending', sub: 'Calculated at month end', color: 'var(--gold)' },
+          { icon: Heart, label: 'Charity Profile', value: userProfile?.chosenCharityId !== 'pending' ? 'Active' : 'Unset', sub: 'Linked to platform', color: '#ef4444' },
+          { icon: TrendingUp, label: 'Draw Streak', value: userProfile?.isSubscriptionActive ? 'Active' : 'Paused', sub: 'Subscription status', color: 'var(--accent)' },
         ].map(({ icon: Icon, label, value, sub, color }) => (
           <div key={label} className="card">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
@@ -60,11 +71,11 @@ export default function DashboardOverview() {
                     fontFamily: 'var(--font-head)', fontWeight: 800, fontSize: '1rem',
                     color: i === 0 ? '#000' : 'var(--accent)'
                   }}>
-                    {s.value}
+                    {s}
                   </div>
                   <div>
                     <div style={{ fontSize: '0.82rem', fontWeight: 500 }}>Score #{i + 1}</div>
-                    <div style={{ fontSize: '0.73rem', color: 'var(--muted)' }}>{s.date}</div>
+                    <div style={{ fontSize: '0.73rem', color: 'var(--muted)' }}>Logged entry</div>
                   </div>
                 </div>
                 {i === 0 && <span className="badge badge-accent">Latest</span>}
@@ -86,9 +97,10 @@ export default function DashboardOverview() {
             <div style={{ marginTop: 12, display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
               {scores.map((s, i) => (
                 <div key={i} style={{ width: 40, height: 40, borderRadius: 10, background: 'var(--bg)', border: '1px solid rgba(0,255,136,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontFamily: 'var(--font-head)', color: 'var(--accent)' }}>
-                  {s.value}
+                  {s}
                 </div>
               ))}
+              {scores.length === 0 && <div style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>No scores logged.</div>}
             </div>
           </div>
 
@@ -99,18 +111,30 @@ export default function DashboardOverview() {
               <Link to="/dashboard/winnings" className="btn btn-ghost btn-sm">All <ArrowRight size={14} /></Link>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {recentDraws.map(d => (
-                <div key={d.month} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid var(--border)' }}>
-                  <div>
-                    <div style={{ fontSize: '0.88rem', fontWeight: 500 }}>{d.month}</div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>{d.result}</div>
+              {draws.map(d => {
+                const isMatch = d.winningNumbers?.some(wn => scores.includes(wn))
+                const matchCount = d.winningNumbers?.filter(wn => scores.includes(wn)).length || 0;
+                
+                return (
+                  <div key={d.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid var(--border)' }}>
+                    <div>
+                      <div style={{ fontSize: '0.88rem', fontWeight: 500 }}>{d.month}</div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
+                        {matchCount > 2 ? `${matchCount}-Match` : 'No significant match'}
+                      </div>
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <div style={{ fontSize: '0.9rem', fontWeight: 700, color: matchCount > 2 ? 'var(--accent)' : 'var(--muted)' }}>
+                        {matchCount > 2 ? 'Winner!' : '—'}
+                      </div>
+                      <span className={`badge ${matchCount > 2 ? 'badge-green' : 'badge-muted'}`} style={{ marginTop: 4 }}>
+                        {d.status}
+                      </span>
+                    </div>
                   </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontSize: '0.9rem', fontWeight: 700, color: d.prize !== '—' ? 'var(--accent)' : 'var(--muted)' }}>{d.prize}</div>
-                    {d.status !== '—' && <span className="badge badge-green" style={{ marginTop: 4 }}>{d.status}</span>}
-                  </div>
-                </div>
-              ))}
+                )
+              })}
+              {draws.length === 0 && <div style={{color:'var(--muted)', textAlign:'center', padding:20, fontSize:'0.85rem'}}>No draws have occurred yet.</div>}
             </div>
           </div>
         </div>

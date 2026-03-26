@@ -18,8 +18,12 @@ export default function LoginPage() {
     try {
       setError('')
       setLoading(true)
-      await login(email, password)
-      navigate('/dashboard')
+      const profile = await login(email, password)
+      if (profile.role === 'admin') {
+        navigate('/admin')
+      } else {
+        navigate('/dashboard')
+      }
     } catch (err) {
       setError('Failed to log in: ' + err.message)
       setLoading(false)
@@ -81,10 +85,6 @@ export default function LoginPage() {
             <button disabled={loading} type="submit" className="btn btn-primary btn-lg" style={{ justifyContent: 'center', marginTop: 4 }}>
               {loading ? <Loader2 size={18} className="spin" /> : <>Log In <ArrowRight size={18} /></>}
             </button>
-
-            <Link to="/admin" className="btn btn-outline" style={{ justifyContent: 'center', fontSize: '0.83rem' }}>
-              Log In as Admin (Demo)
-            </Link>
           </form>
 
           <p style={{ textAlign: 'center', marginTop: 28, fontSize: '0.875rem', color: 'var(--muted)' }}>

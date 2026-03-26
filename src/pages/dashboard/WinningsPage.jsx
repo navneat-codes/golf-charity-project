@@ -1,19 +1,58 @@
-import { Upload, CheckCircle, Clock } from 'lucide-react'
-
-const winnings = [
-  { month: 'Mar 2026', match: 'No Match', prize: '—', status: 'No Win', scores: [32,28,35,41,22], winning: [11,7,19,3,41] },
-  { month: 'Feb 2026', match: '3-Number Match', prize: '£48.20', status: 'Paid', scores: [29,28,35,38,22], winning: [28,35,22,14,7] },
-  { month: 'Jan 2026', match: 'No Match', prize: '—', status: 'No Win', scores: [31,27,34,40,20], winning: [5,12,19,30,44] },
-  { month: 'Dec 2025', match: '4-Number Match', prize: '£312.80', status: 'Paid', scores: [32,28,35,41,22], winning: [28,35,41,22,9] },
-]
+import { useState, useEffect } from 'react'
+import { Upload, CheckCircle, Clock, Loader2, Trophy } from 'lucide-react'
+import { db } from '../../lib/firebase'
+import { collection, query, orderBy, getDocs } from 'firebase/firestore'
+import { useAuth } from '../../contexts/AuthContext'
 
 const statusStyle = {
-  'Paid': 'badge-green',
-  'No Win': 'badge-muted',
-  'Pending Verification': 'badge-yellow',
+  'Published': 'badge-green',
+  'Archived': 'badge-muted',
 }
 
 export default function WinningsPage() {
+  const { userProfile } = useAuth()
+  const scores = (userProfile?.scores || []).filter(s => typeof s === 'number' && s > 0)
+  
+  const [winnings, setWinnings] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    async function loadDraws() {
+      try {
+        const dQuery = query(collection(db, 'draws'), orderBy('createdAt', 'desc'))
+        const dSnap = await getDocs(dQuery)
+        
+        const calculatedWinnings = []
+        dSnap.forEach(doc => {
+          const d = doc.data()
+          const winningNums = d.winningNumbers || []
+          const matchCount = winningNums.filter(wn => scores.includes(wn)).length
+          
+          let matchLabel = 'No Match'
+          if (matchCount > 2) matchLabel = `${matchCount}-Number Match`
+          
+          calculatedWinnings.push({
+            id: doc.id,
+            month: d.month,
+            match: matchLabel,
+            prize: matchCount > 2 ? 'Winner' : '—', // Basic placeholder
+            status: d.status,
+            scores: scores,
+            winning: winningNums,
+            matchCount
+          })
+        })
+        setWinnings(calculatedWinnings)
+      } catch (e) { console.error(e) }
+      setLoading(false)
+    }
+    loadDraws()
+  }, [])
+
+  if (loading) return <div style={{padding:60, display:'flex', justifyContent:'center'}}><Loader2 className="spin" /></div>
+  
+  const winsCount = winnings.filter(w => w.matchCount > 2).length
+
   return (
     <div>
       <div style={{ marginBottom: 32 }}>
@@ -24,9 +63,9 @@ export default function WinningsPage() {
       {/* Summary */}
       <div className="grid-3" style={{ marginBottom: 28 }}>
         {[
-          { label: 'Total Winnings', value: '£361.00', color: 'var(--accent)' },
-          { label: 'Draws Entered', value: '5', color: 'var(--text)' },
-          { label: 'Win Rate', value: '40%', color: 'var(--gold)' },
+          { label: 'Total Winnings', value: 'Pending', color: 'var(--accent)' },
+          { label: 'Draws Entered', value: winnings.length, color: 'var(--text)' },
+          { label: 'Win Rate', value: winnings.length > 0 ? `${Math.round((winsCount / winnings.length) * 100)}%` : '0%', color: 'var(--gold)' },
         ].map(({ label, value, color }) => (
           <div key={label} className="card" style={{ textAlign: 'center' }}>
             <div style={{ fontFamily: 'var(--font-head)', fontWeight: 800, fontSize: '2.2rem', color, marginBottom: 6 }}>{value}</div>
@@ -37,6 +76,7 @@ export default function WinningsPage() {
 
       {/* Draw history */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {winnings.length === 0 && <div style={{padding:20, textAlign:'center', color:'var(--muted)'}}>No draws have occurred yet.</div>}
         {winnings.map((d, i) => (
           <div key={i} className="card">
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
@@ -46,7 +86,7 @@ export default function WinningsPage() {
                 {/* Score comparison */}
                 <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
                   <div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--muted)', marginBottom: 6 }}>YOUR SCORES</div>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--muted)', marginBottom: 6 }}>YOUR SCORES (At time of match)</div>
                     <div style={{ display: 'flex', gap: 6 }}>
                       {d.scores.map((s, si) => {
                         const isMatch = d.winning.includes(s)
@@ -63,6 +103,7 @@ export default function WinningsPage() {
                           </div>
                         )
                       })}
+                      {d.scores.length === 0 && <span style={{fontSize:'0.8rem', color:'var(--muted)'}}>None</span>}
                     </div>
                   </div>
                   <div>
@@ -88,9 +129,9 @@ export default function WinningsPage() {
                   {d.prize}
                 </div>
                 <span className={`badge ${statusStyle[d.status] || 'badge-muted'}`}>{d.status}</span>
-                {d.status === 'Pending Verification' && (
+                {d.matchCount > 2 && (
                   <div style={{ marginTop: 12 }}>
-                    <button className="btn btn-primary btn-sm"><Upload size={14} /> Upload Proof</button>
+                    <button className="btn btn-primary btn-sm"><Upload size={14} /> Upload Proof Card</button>
                   </div>
                 )}
               </div>

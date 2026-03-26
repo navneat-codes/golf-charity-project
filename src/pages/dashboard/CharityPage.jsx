@@ -1,28 +1,53 @@
-import { useState } from 'react'
-import { Heart, ChevronDown } from 'lucide-react'
-
-const charities = [
-  { id: 1, name: 'Cancer Research UK', cat: 'Health' },
-  { id: 2, name: 'Mind Mental Health', cat: 'Wellbeing' },
-  { id: 3, name: "St. Jude's Children", cat: 'Children' },
-  { id: 4, name: 'Macmillan Cancer', cat: 'Health' },
-  { id: 5, name: 'British Heart Foundation', cat: 'Health' },
-  { id: 6, name: 'Age UK', cat: 'Elderly' },
-]
-
-const donations = [
-  { month: 'Mar 2026', amount: '£1.20', charity: 'Cancer Research UK', type: 'Subscription' },
-  { month: 'Feb 2026', amount: '£1.20', charity: 'Cancer Research UK', type: 'Subscription' },
-  { month: 'Jan 2026', amount: '£1.20', charity: 'Cancer Research UK', type: 'Subscription' },
-  { month: 'Jan 2026', amount: '£5.00', charity: 'Cancer Research UK', type: 'Voluntary' },
-]
+import { useState, useEffect } from 'react'
+import { Heart, ChevronDown, Loader2 } from 'lucide-react'
+import { useAuth } from '../../contexts/AuthContext'
+import { db } from '../../lib/firebase'
+import { collection, query, getDocs, doc, updateDoc } from 'firebase/firestore'
 
 export default function CharityPage() {
-  const [selected, setSelected] = useState(1)
+  const { userProfile, currentUser } = useAuth()
+  
+  const [charities, setCharities] = useState([])
+  const [selectedCharityId, setSelectedCharityId] = useState(userProfile?.chosenCharityId || '')
   const [pct, setPct] = useState(12)
+  const [loading, setLoading] = useState(true)
+  const [isSaving, setIsSaving] = useState(false)
 
-  const current = charities.find(c => c.id === selected)
+  useEffect(() => {
+    async function loadCharities() {
+      try {
+        const snap = await getDocs(query(collection(db, 'charities')))
+        const cList = []
+        snap.forEach(d => cList.push({ id: d.id, ...d.data() }))
+        setCharities(cList)
+        
+        // Use existing if valid, otherwise select the first available charity dynamically
+        if (!userProfile?.chosenCharityId || userProfile.chosenCharityId === 'pending') {
+          if (cList.length > 0) setSelectedCharityId(cList[0].id)
+        }
+      } catch (e) { console.error(e) }
+      setLoading(false)
+    }
+    loadCharities()
+  }, [userProfile])
 
+  const saveSettings = async () => {
+    setIsSaving(true)
+    try {
+      await updateDoc(doc(db, 'users', currentUser.uid), {
+        chosenCharityId: selectedCharityId
+      })
+      alert("Charity settings updated successfully!")
+    } catch (e) {
+      console.error(e)
+      alert("Failed to update charity.")
+    }
+    setIsSaving(false)
+  }
+
+  const current = charities.find(c => c.id === selectedCharityId)
+
+  if (loading) return <div style={{padding:60, display:'flex', justifyContent:'center'}}><Loader2 className="spin" /></div>
   return (
     <div>
       <div style={{ marginBottom: 32 }}>
@@ -54,7 +79,7 @@ export default function CharityPage() {
             </div>
             <div>
               <div style={{ fontSize: '0.72rem', color: 'var(--muted)' }}>Total donated</div>
-              <div style={{ fontFamily: 'var(--font-head)', fontWeight: 800, fontSize: '1.5rem', color: 'var(--gold)' }}>£43.10</div>
+              <div style={{ fontFamily: 'var(--font-head)', fontWeight: 800, fontSize: '1.5rem', color: 'var(--gold)' }}>Pending</div>
             </div>
           </div>
         </div>
@@ -64,7 +89,8 @@ export default function CharityPage() {
           <h3 style={{ fontFamily: 'var(--font-head)', fontWeight: 700, marginBottom: 18 }}>Update Settings</h3>
           <div className="form-group" style={{ marginBottom: 18 }}>
             <label className="form-label">Change Charity</label>
-            <select className="select" value={selected} onChange={e => setSelected(Number(e.target.value))}>
+            <select className="select" value={selectedCharityId} onChange={e => setSelectedCharityId(e.target.value)}>
+              {charities.length === 0 && <option value="">No charities available yet</option>}
               {charities.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
@@ -76,7 +102,9 @@ export default function CharityPage() {
               <span>10% (minimum)</span><span>50%</span>
             </div>
           </div>
-          <button className="btn btn-primary" style={{ width: '100%', justifyContent: 'center' }}>Save Changes</button>
+          <button disabled={charities.length === 0 || isSaving} className="btn btn-primary" onClick={saveSettings} style={{ width: '100%', justifyContent: 'center' }}>
+            {isSaving ? <Loader2 className="spin" size={16} /> : 'Save Changes'}
+          </button>
           <p style={{ fontSize: '0.78rem', color: 'var(--muted)', marginTop: 10 }}>Charity changes take effect from your next billing cycle.</p>
         </div>
       </div>
@@ -94,16 +122,9 @@ export default function CharityPage() {
             </tr>
           </thead>
           <tbody>
-            {donations.map((d, i) => (
-              <tr key={i}>
-                <td>{d.month}</td>
-                <td style={{ color: 'var(--muted)' }}>{d.charity}</td>
-                <td>
-                  <span className={`badge ${d.type === 'Voluntary' ? 'badge-gold' : 'badge-accent'}`}>{d.type}</span>
-                </td>
-                <td style={{ fontWeight: 600, color: 'var(--accent)' }}>{d.amount}</td>
-              </tr>
-            ))}
+            <tr>
+              <td colSpan="4" style={{textAlign:'center', color:'var(--muted)', padding:20}}>No donations history yet.</td>
+            </tr>
           </tbody>
         </table>
       </div>

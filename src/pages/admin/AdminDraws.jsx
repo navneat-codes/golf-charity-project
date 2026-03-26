@@ -37,12 +37,7 @@ export default function AdminDraws() {
         const n = Math.floor(Math.random() * 45) + 1
         if (!nums.includes(n)) nums.push(n)
       }
-      setSimResult({ 
-        nums: nums.sort((a,b)=>a-b), 
-        winners3: Math.floor(Math.random()*20)+5, 
-        winners4: Math.floor(Math.random()*5), 
-        winners5: Math.random() > 0.85 ? 1 : 0 
-      })
+      setSimResult({ nums: nums.sort((a,b)=>a-b) })
       setSimRunning(false)
     }, 1200)
   }
@@ -51,17 +46,35 @@ export default function AdminDraws() {
     if (!simResult || isPublishing) return
     setIsPublishing(true)
     try {
+      // 1. Fetch all active users to calculate genuine winners
+      const uSnap = await getDocs(query(collection(db, 'users')))
+      let w3 = 0, w4 = 0, w5 = 0;
+      let activeCount = 0;
+
+      uSnap.forEach(doc => {
+        const u = doc.data();
+        if (u.isSubscriptionActive && u.scores && u.scores.length === 5) {
+          activeCount++;
+          const matchCount = u.scores.filter(score => simResult.nums.includes(score)).length;
+          if (matchCount === 3) w3++;
+          if (matchCount === 4) w4++;
+          if (matchCount === 5) w5++;
+        }
+      })
+
+      const estimatedPool = activeCount * 5; // Simplified pricing logic approx £5 to pool per user
+
       await addDoc(collection(db, 'draws'), {
         month: drawMonth,
         mode: mode,
         winningNumbers: simResult.nums,
-        winners: { match3: simResult.winners3, match4: simResult.winners4, match5: simResult.winners5 },
-        pool: '£7,100', // Mock representation mapping until financial logic exists
+        winners: { match3: w3, match4: w4, match5: w5 },
+        pool: `£${estimatedPool.toLocaleString()}`,
         status: 'Published',
         adminUid: currentUser?.uid || 'unknown',
         createdAt: serverTimestamp()
       })
-      alert('Results permanently logged to database!')
+      alert('Results permanently logged! Genuine winners calculated.')
       setSimResult(null)
       
       // refresh UI
@@ -138,18 +151,13 @@ export default function AdminDraws() {
                   ))}
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: 20, marginBottom: 20 }}>
-                {[['3-Match Winners', simResult.winners3], ['4-Match Winners', simResult.winners4], ['5-Match Winners', simResult.winners5]].map(([label, val]) => (
-                  <div key={label}>
-                    <div style={{ fontFamily: 'var(--font-head)', fontWeight: 800, fontSize: '1.5rem', color: val > 0 ? 'var(--accent)' : 'var(--muted)' }}>{val}</div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--muted)' }}>{label}</div>
-                  </div>
-                ))}
+              <div style={{ fontSize: '0.8rem', color: 'var(--muted)', marginBottom: 20 }}>
+                💡 Winners will be calculated against all active databases when Published.
               </div>
               <div style={{ display: 'flex', gap: 10 }}>
                 <button className="btn btn-outline btn-sm" onClick={runSim} disabled={isPublishing}><Eye size={13} /> Re-roll</button>
                 <button className="btn btn-primary btn-sm" onClick={publishResults} disabled={isPublishing}>
-                  {isPublishing ? <Loader2 size={13} className="spin" /> : <><CheckCircle size={13} /> Publish Results to Database</>}
+                  {isPublishing ? <Loader2 size={13} className="spin" /> : <><CheckCircle size={13} /> Publish & Calculate Winners</>}
                 </button>
               </div>
             </>
@@ -162,12 +170,40 @@ export default function AdminDraws() {
         </div>
       </div>
 
+      {/* Current Draw */}
+      {pastDraws.length > 0 && (
+        <div className="card" style={{ marginBottom: 24, border: '1px solid var(--accent)' }}>
+          <h3 style={{ fontFamily: 'var(--font-head)', fontWeight: 700, marginBottom: 16, color: 'var(--accent)' }}>Current Draw Results</h3>
+          <div style={{ padding: '18px', background: 'var(--bg)', borderRadius: 12, border: '1px solid var(--border)' }}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+              <div>
+                <div style={{ fontWeight: 600, marginBottom: 4 }}>{pastDraws[0].month} — {pastDraws[0].mode} Mode</div>
+                <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
+                  {pastDraws[0].winningNumbers?.map((n, ni) => (
+                    <div key={ni} style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--accent-dim)', border: '1px solid rgba(0,255,136,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.78rem', fontWeight: 700, color: 'var(--accent)' }}>{n}</div>
+                  ))}
+                </div>
+                <div style={{ display: 'flex', gap: 20 }}>
+                  {[[pastDraws[0].winners?.match3, '3-match'],[pastDraws[0].winners?.match4, '4-match'],[pastDraws[0].winners?.match5, '5-match']].map(([v, l]) => (
+                    <div key={l}><span style={{ fontWeight: 700 }}>{v}</span> <span style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>{l}</span></div>
+                  ))}
+                </div>
+              </div>
+              <div style={{ textAlign: 'right' }}>
+                <div style={{ fontFamily: 'var(--font-head)', fontWeight: 800, fontSize: '1.2rem', color: 'var(--gold)', marginBottom: 8 }}>{pastDraws[0].pool}</div>
+                <span className="badge badge-green">{pastDraws[0].status}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Past Draws */}
       <div className="card">
-        <h3 style={{ fontFamily: 'var(--font-head)', fontWeight: 700, marginBottom: 20 }}>Past Draws (from Database)</h3>
+        <h3 style={{ fontFamily: 'var(--font-head)', fontWeight: 700, marginBottom: 20 }}>Past Draws (History)</h3>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {pastDraws.length === 0 && <div style={{ color: 'var(--muted)' }}>No valid draws have been published yet.</div>}
-          {pastDraws.map((d) => (
+          {pastDraws.length <= 1 && <div style={{ color: 'var(--muted)' }}>No past draws have been archived yet.</div>}
+          {pastDraws.slice(1).map((d) => (
             <div key={d.id} style={{ padding: '18px', background: 'var(--bg)', borderRadius: 12, border: '1px solid var(--border)' }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
                 <div>
@@ -185,7 +221,7 @@ export default function AdminDraws() {
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <div style={{ fontFamily: 'var(--font-head)', fontWeight: 800, fontSize: '1.2rem', color: 'var(--gold)', marginBottom: 8 }}>{d.pool}</div>
-                  <span className="badge badge-green">{d.status}</span>
+                  <span className="badge" style={{ background: 'var(--bg-card)', color: 'var(--muted)' }}>Archived</span>
                 </div>
               </div>
             </div>

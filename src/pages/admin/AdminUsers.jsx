@@ -1,24 +1,50 @@
-import { useState } from 'react'
-import { Search, Filter } from 'lucide-react'
-
-const users = [
-  { name: 'Emma Thompson', email: 'emma@email.com', plan: 'Yearly', status: 'Active', charity: 'Cancer Research UK', joined: 'Jan 12, 2026', scores: 5 },
-  { name: 'James Rodriguez', email: 'james@email.com', plan: 'Monthly', status: 'Active', charity: 'Mind Mental Health', joined: 'Feb 3, 2026', scores: 5 },
-  { name: 'Sarah Chen', email: 'sarah@email.com', plan: 'Monthly', status: 'Lapsed', charity: 'Age UK', joined: 'Nov 8, 2025', scores: 3 },
-  { name: 'Mike Williams', email: 'mike@email.com', plan: 'Yearly', status: 'Active', charity: 'Macmillan Cancer', joined: 'Dec 20, 2025', scores: 5 },
-  { name: 'Lucy Patel', email: 'lucy@email.com', plan: 'Monthly', status: 'Cancelled', charity: 'WWF UK', joined: 'Oct 1, 2025', scores: 0 },
-  { name: 'Tom Harrison', email: 'tom@email.com', plan: 'Monthly', status: 'Active', charity: 'British Heart Foundation', joined: 'Mar 10, 2026', scores: 4 },
-]
+import { useState, useEffect } from 'react'
+import { Search, Filter, Loader2 } from 'lucide-react'
+import { db } from '../../lib/firebase'
+import { collection, query, getDocs, orderBy } from 'firebase/firestore'
 
 export default function AdminUsers() {
+  const [users, setUsers] = useState([])
+  const [charities, setCharities] = useState({})
+  const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('All')
 
+  useEffect(() => {
+    async function fetchData() {
+      try {
+        // Fetch charities for name mapping
+        const cSnap = await getDocs(query(collection(db, 'charities')))
+        const cMap = {}
+        cSnap.forEach(d => { cMap[d.id] = d.data().name })
+        setCharities(cMap)
+
+        // Fetch users
+        const uSnap = await getDocs(query(collection(db, 'users'), orderBy('createdAt', 'desc')))
+        const uList = []
+        uSnap.forEach(d => uList.push({ id: d.id, ...d.data() }))
+        setUsers(uList)
+      } catch (e) {
+        console.error(e)
+      }
+      setLoading(false)
+    }
+    fetchData()
+  }, [])
+
   const filtered = users.filter(u => {
-    const matchSearch = u.name.toLowerCase().includes(search.toLowerCase()) || u.email.toLowerCase().includes(search.toLowerCase())
-    const matchFilter = filter === 'All' || u.status === filter
+    const statusLabel = u.isSubscriptionActive ? 'Active' : 'Lapsed'
+    
+    // Safety check just in case name or email is undefined
+    const uName = u.name || ''
+    const uEmail = u.email || ''
+    
+    const matchSearch = uName.toLowerCase().includes(search.toLowerCase()) || uEmail.toLowerCase().includes(search.toLowerCase())
+    const matchFilter = filter === 'All' || statusLabel === filter
     return matchSearch && matchFilter
   })
+
+  if (loading) return <div style={{padding:60, display:'flex', justifyContent:'center'}}><Loader2 className="spin" /></div>
 
   return (
     <div>
@@ -53,48 +79,55 @@ export default function AdminUsers() {
             </tr>
           </thead>
           <tbody>
-            {filtered.map((u, i) => (
-              <tr key={i}>
-                <td>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <div style={{
-                      width: 34, height: 34, borderRadius: '50%',
-                      background: 'var(--accent-dim)', color: 'var(--accent)',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      fontWeight: 700, fontSize: '0.8rem', fontFamily: 'var(--font-head)', flexShrink: 0
-                    }}>
-                      {u.name.split(' ').map(n => n[0]).join('')}
+            {filtered.length === 0 && <tr><td colSpan="7" style={{textAlign:'center', color:'var(--muted)', padding:20}}>No users found.</td></tr>}
+            {filtered.map((u, i) => {
+              const statusLabel = u.isSubscriptionActive ? 'Active' : 'Lapsed'
+              const scoresCount = Array.isArray(u.scores) ? u.scores.length : 0
+              const joinDate = u.createdAt ? new Date(u.createdAt).toLocaleDateString() : 'Unknown'
+              const charityName = charities[u.chosenCharityId] || 'Pending'
+              
+              return (
+                <tr key={i}>
+                  <td>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <div style={{
+                        width: 34, height: 34, borderRadius: '50%',
+                        background: 'var(--accent-dim)', color: 'var(--accent)',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        fontWeight: 700, fontSize: '0.8rem', fontFamily: 'var(--font-head)', flexShrink: 0
+                      }}>
+                        {(u.name || '?').split(' ').map(n => n?.[0]).join('')}
+                      </div>
+                      <div>
+                        <div style={{ fontWeight: 500, fontSize: '0.88rem' }}>{u.name || 'Unnamed'}</div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--muted)' }}>{u.email}</div>
+                      </div>
                     </div>
-                    <div>
-                      <div style={{ fontWeight: 500, fontSize: '0.88rem' }}>{u.name}</div>
-                      <div style={{ fontSize: '0.72rem', color: 'var(--muted)' }}>{u.email}</div>
+                  </td>
+                  <td style={{ fontSize: '0.85rem', textTransform: 'capitalize' }}>{u.planType || 'Unknown'}</td>
+                  <td>
+                    <span className={`badge ${statusLabel === 'Active' ? 'badge-green' : 'badge-yellow'}`}>
+                      {statusLabel}
+                    </span>
+                  </td>
+                  <td style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>{charityName}</td>
+                  <td>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <div style={{ flex: 1, height: 6, background: 'var(--border)', borderRadius: 3, maxWidth: 60 }}>
+                        <div style={{ width: `${(scoresCount / 5) * 100}%`, height: '100%', background: 'var(--accent)', borderRadius: 3 }} />
+                      </div>
+                      <span style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>{scoresCount}/5</span>
                     </div>
-                  </div>
-                </td>
-                <td style={{ fontSize: '0.85rem' }}>{u.plan}</td>
-                <td>
-                  <span className={`badge ${u.status === 'Active' ? 'badge-green' : u.status === 'Lapsed' ? 'badge-yellow' : 'badge-red'}`}>
-                    {u.status}
-                  </span>
-                </td>
-                <td style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>{u.charity}</td>
-                <td>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <div style={{ flex: 1, height: 6, background: 'var(--border)', borderRadius: 3, maxWidth: 60 }}>
-                      <div style={{ width: `${(u.scores / 5) * 100}%`, height: '100%', background: 'var(--accent)', borderRadius: 3 }} />
+                  </td>
+                  <td style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>{joinDate}</td>
+                  <td>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <button className="btn btn-outline btn-sm">View</button>
                     </div>
-                    <span style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>{u.scores}/5</span>
-                  </div>
-                </td>
-                <td style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>{u.joined}</td>
-                <td>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    <button className="btn btn-outline btn-sm">View</button>
-                    <button className="btn btn-outline btn-sm" style={{ color: '#ef4444', borderColor: 'rgba(239,68,68,0.3)' }}>Suspend</button>
-                  </div>
-                </td>
-              </tr>
-            ))}
+                  </td>
+                </tr>
+              )
+            })}
           </tbody>
         </table>
       </div>

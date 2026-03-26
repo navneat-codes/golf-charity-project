@@ -1,16 +1,59 @@
-import { useState } from 'react'
-import { Plus, Edit2, Trash2, Heart, X } from 'lucide-react'
-
-const charities = [
-  { id: 1, name: 'Cancer Research UK', cat: 'Health', members: 1240, raised: '£48,200', active: true },
-  { id: 2, name: 'Mind Mental Health', cat: 'Wellbeing', members: 890, raised: '£31,500', active: true },
-  { id: 3, name: "St. Jude's Children", cat: 'Children', members: 720, raised: '£27,800', active: true },
-  { id: 4, name: 'Macmillan Cancer', cat: 'Health', members: 680, raised: '£24,100', active: true },
-  { id: 5, name: 'British Heart Foundation', cat: 'Health', members: 560, raised: '£19,700', active: false },
-]
+import { useState, useEffect } from 'react'
+import { Plus, Edit2, Trash2, Heart, X, Loader2 } from 'lucide-react'
+import { db } from '../../lib/firebase'
+import { collection, query, getDocs, addDoc, deleteDoc, doc, serverTimestamp } from 'firebase/firestore'
 
 export default function AdminCharities() {
   const [showForm, setShowForm] = useState(false)
+  const [charities, setCharities] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [isAdding, setIsAdding] = useState(false)
+  
+  // Form state
+  const [newName, setNewName] = useState('')
+  const [newCat, setNewCat] = useState('Health')
+
+  const fetchCharities = async () => {
+    try {
+      const snap = await getDocs(query(collection(db, 'charities')))
+      const list = []
+      snap.forEach(d => list.push({ id: d.id, ...d.data() }))
+      setCharities(list)
+    } catch (e) {
+      console.error(e)
+    }
+    setLoading(false)
+  }
+
+  useEffect(() => {
+    fetchCharities()
+  }, [])
+
+  const handleAdd = async () => {
+    if (!newName) return
+    setIsAdding(true)
+    try {
+      await addDoc(collection(db, 'charities'), {
+        name: newName,
+        cat: newCat,
+        createdAt: serverTimestamp()
+      })
+      setShowForm(false)
+      setNewName('')
+      await fetchCharities()
+    } catch (e) { console.error(e); alert("Failed to add charity") }
+    setIsAdding(false)
+  }
+
+  const handleDelete = async (id) => {
+    if (!window.confirm("Delete this charity?")) return
+    try {
+      await deleteDoc(doc(db, 'charities', id))
+      await fetchCharities()
+    } catch (e) { console.error(e); alert("Failed to delete") }
+  }
+
+  if (loading) return <div style={{padding:60, display:'flex', justifyContent:'center'}}><Loader2 className="spin" /></div>
 
   return (
     <div>
@@ -34,11 +77,11 @@ export default function AdminCharities() {
           <div className="grid-2" style={{ gap: 16 }}>
             <div className="form-group">
               <label className="form-label">Charity Name</label>
-              <input className="input" placeholder="Organisation name" />
+              <input className="input" placeholder="Organisation name" value={newName} onChange={e=>setNewName(e.target.value)} />
             </div>
             <div className="form-group">
               <label className="form-label">Category</label>
-              <select className="select">
+              <select className="select" value={newCat} onChange={e=>setNewCat(e.target.value)}>
                 {['Health', 'Children', 'Wellbeing', 'Elderly', 'Environment', 'Education'].map(c => <option key={c}>{c}</option>)}
               </select>
             </div>
@@ -56,7 +99,9 @@ export default function AdminCharities() {
             </div>
           </div>
           <div style={{ display: 'flex', gap: 10, marginTop: 18 }}>
-            <button className="btn btn-primary">Save Charity</button>
+            <button className="btn btn-primary" onClick={handleAdd} disabled={isAdding}>
+              {isAdding ? <Loader2 className="spin" size={14} /> : 'Save Charity'}
+            </button>
             <button className="btn btn-outline" onClick={() => setShowForm(false)}>Cancel</button>
           </div>
         </div>
@@ -76,6 +121,7 @@ export default function AdminCharities() {
             </tr>
           </thead>
           <tbody>
+            {charities.length === 0 && <tr><td colSpan="6" style={{textAlign:'center', color:'var(--muted)', padding:20}}>No charities added yet.</td></tr>}
             {charities.map((c) => (
               <tr key={c.id}>
                 <td>
@@ -87,17 +133,14 @@ export default function AdminCharities() {
                   </div>
                 </td>
                 <td style={{ fontSize: '0.83rem', color: 'var(--muted)' }}>{c.cat}</td>
-                <td style={{ fontSize: '0.85rem' }}>{c.members.toLocaleString()}</td>
-                <td style={{ fontWeight: 600, color: 'var(--accent)' }}>{c.raised}</td>
+                <td style={{ fontSize: '0.85rem' }}>Dynamic</td>
+                <td style={{ fontWeight: 600, color: 'var(--accent)' }}>Pending</td>
                 <td>
-                  <span className={`badge ${c.active ? 'badge-green' : 'badge-muted'}`}>
-                    {c.active ? 'Active' : 'Hidden'}
-                  </span>
+                  <span className={`badge badge-green`}>Active</span>
                 </td>
                 <td>
                   <div style={{ display: 'flex', gap: 6 }}>
-                    <button className="btn btn-outline btn-sm"><Edit2 size={12} /> Edit</button>
-                    <button className="btn btn-outline btn-sm" style={{ color: '#ef4444', borderColor: 'rgba(239,68,68,0.3)' }}>
+                    <button onClick={() => handleDelete(c.id)} className="btn btn-outline btn-sm" style={{ color: '#ef4444', borderColor: 'rgba(239,68,68,0.3)' }}>
                       <Trash2 size={12} />
                     </button>
                   </div>

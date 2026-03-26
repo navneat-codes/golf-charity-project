@@ -1,6 +1,8 @@
 import { CreditCard, User, Bell, Shield } from 'lucide-react'
+import { useAuth } from '../../contexts/AuthContext'
 
 export default function ProfilePage() {
+  const { userProfile, currentUser } = useAuth()
   return (
     <div>
       <div style={{ marginBottom: 32 }}>
@@ -17,16 +19,16 @@ export default function ProfilePage() {
           </div>
           <div className="grid-2" style={{ gap: 16 }}>
             <div className="form-group">
-              <label className="form-label">First Name</label>
-              <input className="input" defaultValue="John" />
+              <label className="form-label">Full Name</label>
+              <input className="input" defaultValue={userProfile?.name} />
             </div>
             <div className="form-group">
-              <label className="form-label">Last Name</label>
-              <input className="input" defaultValue="Subscriber" />
+              <label className="form-label">Role</label>
+              <input className="input" defaultValue={userProfile?.role} disabled />
             </div>
             <div className="form-group">
               <label className="form-label">Email Address</label>
-              <input className="input" type="email" defaultValue="john@example.com" />
+              <input className="input" type="email" defaultValue={userProfile?.email} disabled />
             </div>
             <div className="form-group">
               <label className="form-label">Handicap (optional)</label>
@@ -45,20 +47,17 @@ export default function ProfilePage() {
           <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'center', marginBottom: 20 }}>
             <div>
               <div style={{ fontSize: '0.75rem', color: 'var(--muted)', marginBottom: 4 }}>Plan</div>
-              <div style={{ fontWeight: 700 }}>Monthly — £9.99/mo</div>
+              <div style={{ fontWeight: 700, textTransform: 'capitalize' }}>{userProfile?.planType} Plan</div>
             </div>
             <div>
               <div style={{ fontSize: '0.75rem', color: 'var(--muted)', marginBottom: 4 }}>Status</div>
-              <span className="badge badge-green">Active</span>
-            </div>
-            <div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--muted)', marginBottom: 4 }}>Next Renewal</div>
-              <div style={{ fontWeight: 600 }}>Apr 25, 2026</div>
+              <span className={`badge ${userProfile?.isSubscriptionActive ? 'badge-green' : 'badge-red'}`}>
+                {userProfile?.isSubscriptionActive ? 'Active' : 'Inactive'}
+              </span>
             </div>
           </div>
           <div style={{ display: 'flex', gap: 12 }}>
             <button className="btn btn-ghost btn-sm">Upgrade to Yearly</button>
-            <button className="btn btn-outline btn-sm" style={{ color: '#ef4444', borderColor: 'rgba(239,68,68,0.3)' }}>Cancel Subscription</button>
           </div>
         </div>
 

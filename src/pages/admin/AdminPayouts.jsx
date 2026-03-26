@@ -1,13 +1,9 @@
 import { useState } from 'react'
 import { CheckCircle, XCircle, Upload, Eye } from 'lucide-react'
 
-const payouts = [
-  { id: 1, name: 'James Rodriguez', email: 'james@email.com', month: 'Feb 2026', tier: '5-Number Match', amount: '£2,848', status: 'Pending', proof: true },
-  { id: 2, name: 'Emma Thompson', email: 'emma@email.com', month: 'Feb 2026', tier: '4-Number Match', amount: '£312.80', status: 'Paid', proof: true },
-  { id: 3, name: 'Tom Harrison', email: 'tom@email.com', month: 'Feb 2026', tier: '3-Number Match', amount: '£48.20', status: 'Paid', proof: true },
-  { id: 4, name: 'Sarah Chen', email: 'sarah@email.com', month: 'Jan 2026', tier: '4-Number Match', amount: '£289.10', status: 'Rejected', proof: true },
-  { id: 5, name: 'Mike Williams', email: 'mike@email.com', month: 'Mar 2026', tier: '3-Number Match', amount: '£52.40', status: 'Pending Proof', proof: false },
-]
+// Payout tracking will be wired to a live 'payouts' collection in Phase 3
+// Once users gain the ability to click "Upload Proof" on their Winnings screen.
+const payouts = []
 
 const statusStyle = {
   'Pending': 'badge-yellow',
@@ -52,6 +48,7 @@ export default function AdminPayouts() {
 
       {/* Payouts Table */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        {filtered.length === 0 && <div className="card" style={{textAlign:'center', padding:40, color:'var(--muted)'}}>No payout requests found.</div>}
         {filtered.map((p) => (
           <div key={p.id} className="card">
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>

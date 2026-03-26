@@ -9,8 +9,16 @@ const navItems = [
   { to: '/dashboard/profile',  icon: User,             label: 'Profile' },
 ]
 
+import { useAuth } from '../contexts/AuthContext'
+
 export default function DashboardLayout() {
   const navigate = useNavigate()
+  const { userProfile, logout } = useAuth()
+
+  const handleLogout = () => {
+    logout()
+    navigate('/login')
+  }
 
   return (
     <div className="dashboard-layout">
@@ -61,7 +69,7 @@ export default function DashboardLayout() {
 
         {/* Log out */}
         <div style={{ padding: '14px 12px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-          <button onClick={() => navigate('/')} style={{
+          <button onClick={handleLogout} style={{
             display: 'flex', alignItems: 'center', gap: 10,
             width: '100%', padding: '10px 14px', borderRadius: 10,
             background: 'none', border: 'none', color: 'rgba(255,255,255,0.45)',
