@@ -1,29 +1,37 @@
 import { useState, useEffect } from 'react'
 import { Users, DollarSign, Heart, Trophy, TrendingUp, Shuffle, Loader2 } from 'lucide-react'
-import { db } from '../../lib/firebase'
-import { collection, getDocs, query, orderBy, limit } from 'firebase/firestore'
+import { firebaseClient } from '../../lib/firebaseClient'
+import { getLatestPlatformStats, recordPlatformStatsSnapshot } from '../../lib/platformStats'
 
 export default function AdminOverview() {
   const [users, setUsers] = useState([])
   const [draws, setDraws] = useState([])
+  const [snapshot, setSnapshot] = useState(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     async function fetchData() {
       try {
-        // Fetch users
-        const uQuery = query(collection(db, 'users'), orderBy('createdAt', 'desc'), limit(10))
-        const uSnap = await getDocs(uQuery)
-        const fetchedUsers = []
-        uSnap.forEach(d => fetchedUsers.push({ id: d.id, ...d.data() }))
+        // Fetch users and sort locally to avoid Firestore missing-field exclusions
+        const { data: uSnap, error: uErr } = await firebaseClient.from('users').select('*')
+        if (uErr) throw uErr
+        
+        const fetchedUsers = (uSnap || [])
+          .filter(ud => String(ud.role || 'user').toLowerCase() !== 'admin')
+          .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))
+          .slice(0, 10)
         setUsers(fetchedUsers)
 
         // Fetch draws
-        const dQuery = query(collection(db, 'draws'), orderBy('createdAt', 'desc'), limit(5))
-        const dSnap = await getDocs(dQuery)
-        const fetchedDraws = []
-        dSnap.forEach(d => fetchedDraws.push({ id: d.id, ...d.data() }))
-        setDraws(fetchedDraws)
+        const { data: dSnap, error: dErr } = await firebaseClient.from('draws').select('*').order('created_at', { ascending: false }).limit(5)
+        if (dErr) throw dErr
+        
+        setDraws(dSnap || [])
+
+        // Always persist a fresh admin snapshot, then read the latest
+        await recordPlatformStatsSnapshot('admin_overview_refresh')
+        const statsDoc = await getLatestPlatformStats()
+        setSnapshot(statsDoc)
       } catch (e) {
         console.error("Error fetching admin stats:", e)
       } finally {
@@ -33,13 +41,16 @@ export default function AdminOverview() {
     fetchData()
   }, [])
 
-  const activeCount = users.filter(u => u.isSubscriptionActive).length
+  const activeCount = Number(snapshot?.active_users || 0)
+  const rollover = Number(snapshot?.rollover_pool || 0)
+  const exactPool = Number(snapshot?.live_prize_pool || 0)
+  const totalUsers = Number(snapshot?.total_users || users.length)
 
   const stats = [
-    { icon: Users, label: 'Total Users', value: users.length, change: 'Live from DB', color: 'var(--accent)' },
-    { icon: TrendingUp, label: 'Active Subs', value: activeCount, change: 'Live from DB', color: 'var(--accent)' },
-    { icon: DollarSign, label: 'Prize Pool (Est)', value: '£' + (activeCount * 5), change: 'Based on active', color: 'var(--gold)' },
-    { icon: Heart, label: 'Charity Active', value: users.filter(u=>u.chosenCharityId).length, change: 'Users with charities', color: '#ef4444' },
+    { icon: Users, label: 'Total Users', value: totalUsers, change: 'Lifetime signups', color: 'var(--accent)' },
+    { icon: TrendingUp, label: 'Currently Active', value: activeCount, change: 'Subscribers with credits', color: 'var(--accent)' },
+    { icon: DollarSign, label: 'Jackpot Rollover', value: `£${rollover.toFixed(2)}`, change: 'Carried from past draws', color: 'var(--muted)' },
+    { icon: Trophy, label: 'Live Prize Pool', value: `£${exactPool.toFixed(2)}`, change: 'Pre-calculated exactly', color: 'var(--gold)' },
   ]
 
   if (loading) return <div style={{display:'flex', justifyContent:'center', padding:50}}><Loader2 className="spin" /></div>
@@ -78,9 +89,11 @@ export default function AdminOverview() {
                     <div style={{ fontWeight: 500, fontSize: '0.88rem' }}>{u.name}</div>
                     <div style={{ fontSize: '0.72rem', color: 'var(--muted)' }}>{u.email}</div>
                   </td>
-                  <td style={{ fontSize: '0.85rem', textTransform: 'capitalize' }}>{u.planType}</td>
+                  <td style={{ fontSize: '0.85rem', textTransform: 'capitalize' }}>{u.plan_type} ({u.credits || 0} left)</td>
                   <td>
-                    <span className={`badge ${u.isSubscriptionActive ? 'badge-green' : 'badge-red'}`}>{u.isSubscriptionActive ? 'Active' : 'Inactive'}</span>
+                    <span className={`badge ${(typeof u.credits === 'number' && u.credits > 0) ? 'badge-green' : 'badge-red'}`}>
+                      {(typeof u.credits === 'number' && u.credits > 0) ? 'Active' : 'Inactive'}
+                    </span>
                   </td>
                 </tr>
               ))}

@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import './index.css'
+import { useAuth } from './contexts/AuthContext'
 
 // Intro (optional, kept at /intro)
 import IntroScreen from './pages/IntroScreen'
@@ -25,11 +26,27 @@ import AdminUsers from './pages/admin/AdminUsers'
 import AdminDraws from './pages/admin/AdminDraws'
 import AdminCharities from './pages/admin/AdminCharities'
 import AdminPayouts from './pages/admin/AdminPayouts'
+import AdminReports from './pages/admin/AdminReports'
 
 // Layouts
 import PublicLayout from './layouts/PublicLayout'
 import DashboardLayout from './layouts/DashboardLayout'
 import AdminLayout from './layouts/AdminLayout'
+
+function RequireAuth({ children }) {
+  const { currentUser } = useAuth()
+  if (!currentUser) return <Navigate to="/login" replace />
+  return children
+}
+
+function RequireAdmin({ children }) {
+  const { currentUser, userProfile } = useAuth()
+  if (!currentUser) return <Navigate to="/login" replace />
+  if (String(userProfile?.role || '').toLowerCase() !== 'admin') {
+    return <Navigate to="/dashboard" replace />
+  }
+  return children
+}
 
 export default function App() {
   return (
@@ -54,7 +71,7 @@ export default function App() {
         <Route path="/register" element={<RegisterPage />} />
 
         {/* Subscriber Dashboard Routes */}
-        <Route path="/dashboard" element={<DashboardLayout />}>
+        <Route path="/dashboard" element={<RequireAuth><DashboardLayout /></RequireAuth>}>
           <Route index element={<DashboardOverview />} />
           <Route path="scores" element={<ScoresPage />} />
           <Route path="charity" element={<CharityPage />} />
@@ -63,12 +80,13 @@ export default function App() {
         </Route>
 
         {/* Admin Routes */}
-        <Route path="/admin" element={<AdminLayout />}>
+        <Route path="/admin" element={<RequireAdmin><AdminLayout /></RequireAdmin>}>
           <Route index element={<AdminOverview />} />
           <Route path="users" element={<AdminUsers />} />
           <Route path="draws" element={<AdminDraws />} />
           <Route path="charities" element={<AdminCharities />} />
           <Route path="payouts" element={<AdminPayouts />} />
+          <Route path="reports" element={<AdminReports />} />
         </Route>
 
         {/* Fallback */}

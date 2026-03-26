@@ -27,10 +27,10 @@ export default function AdminPayouts() {
       {/* Summary */}
       <div className="grid-4" style={{ marginBottom: 24 }}>
         {[
-          { label: 'Total Paid Out', value: '£2.4M', color: 'var(--accent)' },
-          { label: 'Pending Verification', value: '1', color: 'var(--gold)' },
-          { label: 'Pending Proof', value: '1', color: 'var(--muted)' },
-          { label: 'Rejected', value: '2', color: '#ef4444' },
+          { label: 'Total Paid Out', value: '£0', color: 'var(--accent)' },
+          { label: 'Pending Verification', value: '0', color: 'var(--gold)' },
+          { label: 'Pending Proof', value: '0', color: 'var(--muted)' },
+          { label: 'Rejected', value: '0', color: '#ef4444' },
         ].map(({ label, value, color }) => (
           <div key={label} className="card" style={{ textAlign: 'center' }}>
             <div style={{ fontFamily: 'var(--font-head)', fontWeight: 800, fontSize: '1.8rem', color, marginBottom: 6 }}>{value}</div>

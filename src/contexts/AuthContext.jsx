@@ -1,135 +1,177 @@
-import { createContext, useContext, useEffect, useState } from 'react';
-import { db } from '../lib/firebase';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { createContext, useContext, useEffect, useState } from 'react'
+import { firebaseClient } from '../lib/firebaseClient'
 
-const AuthContext = createContext();
+const AuthContext = createContext()
+const AUTH_STORAGE_KEY = 'golfdraw_auth_profile'
 
 export function useAuth() {
-  return useContext(AuthContext);
+  return useContext(AuthContext)
 }
 
 export function AuthProvider({ children }) {
-  const [currentUser, setCurrentUser] = useState(null); // Just storing the basic session
-  const [userProfile, setUserProfile] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [currentUser, setCurrentUser] = useState(null)
+  const [userProfile, setUserProfile] = useState(null)
+  const [loading, setLoading] = useState(true)
 
-  // Sign up by directly writing to the Database (No Firebase Auth)
-  async function signup(email, password, name, planType) {
-    // We use the email as the unique Document ID so there are no duplicates
-    const docRef = doc(db, 'users', email.toLowerCase());
-    const existingDoc = await getDoc(docRef);
-
-    if (existingDoc.exists()) {
-      throw new Error("An account with this email already exists in the database.");
+  function mapUserProfile(data) {
+    const normalizedRole = String(data.role || 'user').toLowerCase()
+    return {
+      id: data.id,
+      email: data.email,
+      name: data.name,
+      role: normalizedRole,
+      planType: data.plan_type,
+      credits: data.credits,
+      isSubscriptionActive: data.is_subscription_active,
+      activeCharityId: data.active_charity_id,
+      activePct: data.active_pct,
+      pendingCharityId: data.pending_charity_id,
+      pendingPct: data.pending_pct,
+      scores: data.scores || [],
+      totalWinnings: data.total_winnings,
+      createdAt: data.created_at
     }
-
-    const newProfile = {
-      name: name,
-      email: email.toLowerCase(),
-      password: password, // Storing directly in DB as requested
-      role: 'user', 
-      planType: planType, 
-      scores: [], 
-      chosenCharityId: 'pending',
-      createdAt: new Date().toISOString()
-    };
-
-    // Save directly to Firestore database
-    await setDoc(docRef, newProfile);
-    
-    // Log the user in locally
-    const sessionData = { uid: email.toLowerCase(), email: email };
-    localStorage.setItem('golf_session', JSON.stringify(sessionData));
-    
-    setCurrentUser(sessionData);
-    setUserProfile(newProfile);
-    return sessionData;
   }
 
-  // Login by checking the Database directly
+  function persistProfile(profile) {
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(profile))
+  }
+
+  function clearPersistedProfile() {
+    localStorage.removeItem(AUTH_STORAGE_KEY)
+  }
+
+  async function refreshProfile(uidOverride) {
+    const uid = uidOverride || currentUser?.uid
+    if (!uid) return null
+
+    const { data, error } = await firebaseClient
+      .from('users')
+      .select('*')
+      .eq('id', uid)
+      .single()
+
+    if (error) throw error
+    const mapped = mapUserProfile(data)
+    setCurrentUser({ uid: mapped.id, email: mapped.email })
+    setUserProfile(mapped)
+    persistProfile(mapped)
+    return mapped
+  }
+
+  // Sign up via users collection only (no Firebase Auth)
+  async function signup(email, password, name, planType, chosenCharityId = 'pending', pct = 12) {
+    let credits = 2
+    if (planType === '6m') credits = 6
+    if (planType === '12m') credits = 12
+
+    const { data: existing, error: existingError } = await firebaseClient
+      .from('users')
+      .select('*')
+      .eq('email', email)
+      .single()
+    if (existingError && existingError.message !== 'No rows found') throw existingError
+    if (existing) throw new Error('User with this email already exists.')
+    const uid = crypto.randomUUID()
+
+    const profileRow = {
+      id: uid,
+      email,
+      name,
+      role: 'user',
+      plan_type: planType,
+      credits,
+      is_subscription_active: true,
+      active_charity_id: chosenCharityId === 'pending' ? null : chosenCharityId,
+      active_pct: pct,
+      pending_charity_id: null,
+      pending_pct: null,
+      password,
+      scores: [],
+      total_winnings: 0,
+      created_at: new Date().toISOString()
+    }
+
+    const { error: insertError } = await firebaseClient
+      .from('users')
+      .insert(profileRow)
+
+    if (insertError) throw insertError
+
+    await firebaseClient.from('signup_events').insert({
+      user_id: uid,
+      email,
+      name,
+      plan_type: planType,
+      created_at: profileRow.created_at
+    })
+
+    const mappedProfile = mapUserProfile(profileRow)
+    setCurrentUser({ uid, email })
+    setUserProfile(mappedProfile)
+    persistProfile(mappedProfile)
+    return mappedProfile
+  }
+
+  // Login via users collection only (no Firebase Auth)
   async function login(email, password) {
-    const docRef = doc(db, 'users', email.toLowerCase());
-    const profileDoc = await getDoc(docRef);
+    const { data: profileData, error: profileError } = await firebaseClient
+      .from('users')
+      .select('*')
+      .eq('email', email)
+      .single()
 
-    if (!profileDoc.exists()) {
-      throw new Error("No user found with this email in the database.");
+    if (profileError) throw profileError
+    if (!profileData.password) {
+      throw new Error('Account password is not configured. Please contact admin.')
     }
-
-    const data = profileDoc.data();
-    if (data.password !== password) {
-      throw new Error("Incorrect password.");
+    if (profileData.password !== password) {
+      throw new Error('Invalid login credentials.')
     }
-
-    // Success! Log them in locally
-    const sessionData = { uid: email.toLowerCase(), email: email };
-    localStorage.setItem('golf_session', JSON.stringify(sessionData));
-    
-    setCurrentUser(sessionData);
-    setUserProfile(data);
-    return data; // Return full DB profile instead of just session
+    const mappedProfile = mapUserProfile(profileData)
+    setCurrentUser({ uid: profileData.id, email })
+    setUserProfile(mappedProfile)
+    persistProfile(mappedProfile)
+    return mappedProfile
   }
 
-  // Logout by clearing local storage
-  function logout() {
-    localStorage.removeItem('golf_session');
-    setCurrentUser(null);
-    setUserProfile(null);
+  // Logout by clearing local session
+  async function logout() {
+    setCurrentUser(null)
+    setUserProfile(null)
+    clearPersistedProfile()
   }
 
-  // Check for active manual session on load
+  // Restore local session
   useEffect(() => {
-    async function checkSession() {
-      const stored = localStorage.getItem('golf_session');
-      
-      // Auto-seed admin demo account
-      try {
-        const adminRef = doc(db, 'users', 'admin@test.com');
-        const adminSnap = await getDoc(adminRef);
-        if (!adminSnap.exists()) {
-          await setDoc(adminRef, {
-            name: "Admin User",
-            email: "admin@test.com",
-            password: "admin",
-            role: "admin",
-            planType: "yearly",
-            isSubscriptionActive: true,
-            scores: [0,0,0,0,0],
-            chosenCharityId: 'none',
-            createdAt: new Date().toISOString()
-          })
-        }
-      } catch (e) { console.error("Could not seed admin user", e) }
-
+    try {
+      const stored = localStorage.getItem(AUTH_STORAGE_KEY)
       if (stored) {
-        const session = JSON.parse(stored);
-        setCurrentUser(session);
-        
-        // Fetch their database profile
-        try {
-          const profileDoc = await getDoc(doc(db, 'users', session.uid));
-          if (profileDoc.exists()) setUserProfile(profileDoc.data());
-        } catch (e) {
-          console.error(e);
-        }
+        const profile = JSON.parse(stored)
+        setUserProfile(profile)
+        setCurrentUser({ uid: profile.id, email: profile.email })
+        refreshProfile(profile.id).catch(() => {})
       }
-      setLoading(false);
+    } catch (err) {
+      console.error('Failed to restore local auth session:', err)
+      clearPersistedProfile()
+    } finally {
+      setLoading(false)
     }
-    
-    checkSession();
-  }, []);
+  }, [])
 
   const value = {
     currentUser,
     userProfile,
-    loading,
     signup,
     login,
-    logout
-  };
+    logout,
+    refreshProfile
+  }
 
   return (
     <AuthContext.Provider value={value}>
       {!loading && children}
     </AuthContext.Provider>
-  );
+  )
 }

@@ -1,13 +1,14 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Zap, Check, ArrowRight, ArrowLeft, Heart, Loader2 } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
+import { firebaseClient } from '../../lib/firebaseClient'
 
 const steps = ['Account', 'Charity', 'Plan']
-const charities = ['Cancer Research UK', 'Mind Mental Health', "St. Jude's Children", 'Macmillan Cancer', 'British Heart Foundation', 'Age UK']
 
 export default function RegisterPage() {
   const [step, setStep] = useState(0)
+  const [charities, setCharities] = useState([])
   const [chosen, setChosen] = useState('')
   const [pct, setPct] = useState(10)
   
@@ -16,12 +17,26 @@ export default function RegisterPage() {
   const [lName, setLName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [plan, setPlan] = useState('monthly')
+  const [plan, setPlan] = useState('6m')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
   const { signup } = useAuth()
   const navigate = useNavigate()
+
+  useEffect(() => {
+    async function fetchCharities() {
+      try {
+        const { data: cList, error } = await firebaseClient.from('charities').select('*')
+        if (error) throw error
+        setCharities(cList || [])
+        if (cList && cList.length > 0) setChosen(cList[0].id)
+      } catch (e) {
+        console.error("Failed to load charities", e)
+      }
+    }
+    fetchCharities()
+  }, [])
 
   async function handleCompleteRegistration() {
     if (!chosen) { setError('Please go back and select a charity.'); return; }
@@ -29,7 +44,7 @@ export default function RegisterPage() {
       setError('')
       setLoading(true)
       // Call Firebase Auth + Firestore user creation
-      await signup(email, password, `${fName} ${lName}`.trim(), plan)
+      await signup(email, password, `${fName} ${lName}`.trim(), plan, chosen, pct)
       // For now, bypass Stripe and drop them into the dashboard directly
       navigate('/dashboard')
     } catch (err) {
@@ -126,13 +141,14 @@ export default function RegisterPage() {
               <h1 style={{ fontFamily: 'var(--font-head)', fontWeight: 800, fontSize: '1.8rem', marginBottom: 6 }}>Choose Your Charity</h1>
               <p style={{ color: 'var(--muted)', fontSize: '0.875rem', marginBottom: 24 }}>Minimum 10% of your subscription goes here every month.</p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 24 }}>
+                {charities.length === 0 && <div style={{color:'var(--muted)', fontSize:'0.85rem'}}>No charities available to select yet.</div>}
                 {charities.map(c => (
                   <button
-                    key={c}
-                    onClick={() => setChosen(c)}
+                    key={c.id}
+                    onClick={() => setChosen(c.id)}
                     style={{
-                      background: chosen === c ? 'var(--accent-dim)' : 'var(--bg-card)',
-                      border: `1px solid ${chosen === c ? 'rgba(0,255,136,0.35)' : 'var(--border)'}`,
+                      background: chosen === c.id ? 'var(--accent-dim)' : 'var(--bg-card)',
+                      border: `1px solid ${chosen === c.id ? 'rgba(0,255,136,0.35)' : 'var(--border)'}`,
                       borderRadius: 10, padding: '14px 18px',
                       display: 'flex', alignItems: 'center', gap: 12,
                       color: 'var(--text)', cursor: 'pointer', textAlign: 'left', width: '100%',
@@ -141,8 +157,8 @@ export default function RegisterPage() {
                     <div style={{ width: 34, height: 34, borderRadius: 8, background: 'var(--accent-dim)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                       <Heart size={16} color="var(--accent)" />
                     </div>
-                    <span style={{ flex: 1, fontSize: '0.9rem', fontWeight: 500 }}>{c}</span>
-                    {chosen === c && <Check size={16} color="var(--accent)" />}
+                    <span style={{ flex: 1, fontSize: '0.9rem', fontWeight: 500 }}>{c.name}</span>
+                    {chosen === c.id && <Check size={16} color="var(--accent)" />}
                   </button>
                 ))}
               </div>
@@ -170,8 +186,9 @@ export default function RegisterPage() {
               <p style={{ color: 'var(--muted)', fontSize: '0.875rem', marginBottom: 28 }}>You'll be redirected to Stripe to complete your payment securely.</p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 24 }}>
                 {[
-                  { id: 'monthly', name: 'Monthly Plan', price: '£9.99/mo', desc: 'Flexible, cancel anytime' },
-                  { id: 'yearly', name: 'Yearly Plan', price: '£89.99/yr', desc: '2 months FREE — best value', popular: true },
+                  { id: '2m', name: '2 Months', price: '£19.98', desc: 'Renews every 2 months' },
+                  { id: '6m', name: '6 Months', price: '£59.94', desc: '1 month FREE', popular: true },
+                  { id: '12m', name: '12 Months', price: '£109.89', desc: '3 months FREE' },
                 ].map(p => (
                   <div 
                     key={p.name} 
@@ -195,7 +212,7 @@ export default function RegisterPage() {
                 ))}
               </div>
               <div style={{ background: 'var(--accent-dim)', borderRadius: 10, padding: '12px 16px', fontSize: '0.82rem', color: 'var(--muted)', marginBottom: 20 }}>
-                ✓ Charity: <strong style={{ color: 'var(--text)' }}>{chosen || 'Cancer Research UK'}</strong> — <strong style={{ color: 'var(--accent)' }}>{pct}%</strong> of subscription
+                ✓ Charity: <strong style={{ color: 'var(--text)' }}>{charities.find(c => c.id === chosen)?.name || 'Pending'}</strong> — <strong style={{ color: 'var(--accent)' }}>{pct}%</strong> of subscription
               </div>
               
               {error && <div style={{ color: 'red', fontSize: '0.85rem', marginBottom: 16 }}>{error}</div>}

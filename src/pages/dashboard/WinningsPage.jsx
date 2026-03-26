@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Upload, CheckCircle, Clock, Loader2, Trophy } from 'lucide-react'
-import { db } from '../../lib/firebase'
-import { collection, query, orderBy, getDocs } from 'firebase/firestore'
+import { firebaseClient } from '../../lib/firebaseClient'
 import { useAuth } from '../../contexts/AuthContext'
 
 const statusStyle = {
@@ -19,35 +18,60 @@ export default function WinningsPage() {
   useEffect(() => {
     async function loadDraws() {
       try {
-        const dQuery = query(collection(db, 'draws'), orderBy('createdAt', 'desc'))
-        const dSnap = await getDocs(dQuery)
+        const { data: dSnap, error } = await firebaseClient
+          .from('draws')
+          .select('*')
+          .order('created_at', { ascending: false })
         
+        if (error) throw error
+
         const calculatedWinnings = []
-        dSnap.forEach(doc => {
-          const d = doc.data()
-          const winningNums = d.winningNumbers || []
-          const matchCount = winningNums.filter(wn => scores.includes(wn)).length
-          
-          let matchLabel = 'No Match'
-          if (matchCount > 2) matchLabel = `${matchCount}-Number Match`
-          
-          calculatedWinnings.push({
-            id: doc.id,
-            month: d.month,
-            match: matchLabel,
-            prize: matchCount > 2 ? 'Winner' : '—', // Basic placeholder
-            status: d.status,
-            scores: scores,
-            winning: winningNums,
-            matchCount
+        if (dSnap) {
+          dSnap.forEach(d => {
+            const winningNums = d.winning_numbers || []
+            
+            // Find user's historical snapshot in this draw
+            const myEntry = (d.participants || []).find(p => p.email === userProfile?.email)
+            
+            if (!myEntry) {
+              // User did not participate in this draw
+              calculatedWinnings.push({
+                id: d.id,
+                month: d.month,
+                match: 'Did Not Enter',
+                prize: '—',
+                status: d.status,
+                scores: [],
+                winning: winningNums,
+                matchCount: 0
+              })
+              return;
+            }
+
+            const matchCount = myEntry.matchCount || 0
+            const historicalScores = myEntry.scores || []
+            
+            let matchLabel = 'No Match'
+            if (matchCount > 2) matchLabel = `${matchCount}-Number Match`
+            
+            calculatedWinnings.push({
+              id: d.id,
+              month: d.month,
+              match: matchLabel,
+              prize: matchCount > 2 ? 'Winner' : '—', // Basic placeholder
+              status: d.status,
+              scores: historicalScores,
+              winning: winningNums,
+              matchCount
+            })
           })
-        })
+        }
         setWinnings(calculatedWinnings)
       } catch (e) { console.error(e) }
       setLoading(false)
     }
     loadDraws()
-  }, [])
+  }, [userProfile])
 
   if (loading) return <div style={{padding:60, display:'flex', justifyContent:'center'}}><Loader2 className="spin" /></div>
   
@@ -78,63 +102,48 @@ export default function WinningsPage() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         {winnings.length === 0 && <div style={{padding:20, textAlign:'center', color:'var(--muted)'}}>No draws have occurred yet.</div>}
         {winnings.map((d, i) => (
-          <div key={i} className="card">
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-              <div>
-                <div style={{ fontFamily: 'var(--font-head)', fontWeight: 700, fontSize: '1.05rem', marginBottom: 4 }}>{d.month} Draw</div>
-                <div style={{ fontSize: '0.85rem', color: 'var(--muted)', marginBottom: 10 }}>{d.match}</div>
-                {/* Score comparison */}
-                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-                  <div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--muted)', marginBottom: 6 }}>YOUR SCORES (At time of match)</div>
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      {d.scores.map((s, si) => {
-                        const isMatch = d.winning.includes(s)
-                        return (
-                          <div key={si} style={{
-                            width: 34, height: 34, borderRadius: 8,
-                            background: isMatch ? 'var(--accent)' : 'var(--bg)',
-                            border: `1px solid ${isMatch ? 'var(--accent)' : 'var(--border)'}`,
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            fontSize: '0.8rem', fontWeight: 700,
-                            color: isMatch ? '#000' : 'var(--muted)',
-                          }}>
-                            {s}
-                          </div>
-                        )
-                      })}
-                      {d.scores.length === 0 && <span style={{fontSize:'0.8rem', color:'var(--muted)'}}>None</span>}
-                    </div>
-                  </div>
-                  <div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--muted)', marginBottom: 6 }}>WINNING NUMBERS</div>
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      {d.winning.map((w, wi) => (
-                        <div key={wi} style={{
-                          width: 34, height: 34, borderRadius: 8,
-                          background: 'var(--gold-dim)', border: '1px solid rgba(245,200,66,0.25)',
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          fontSize: '0.8rem', fontWeight: 700, color: 'var(--gold)',
-                        }}>
-                          {w}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontFamily: 'var(--font-head)', fontWeight: 800, fontSize: '1.5rem', color: d.prize !== '—' ? 'var(--accent)' : 'var(--muted)', marginBottom: 8 }}>
-                  {d.prize}
-                </div>
+          <div key={d.id} className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 20 }}>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
                 <span className={`badge ${statusStyle[d.status] || 'badge-muted'}`}>{d.status}</span>
-                {d.matchCount > 2 && (
-                  <div style={{ marginTop: 12 }}>
-                    <button className="btn btn-primary btn-sm"><Upload size={14} /> Upload Proof Card</button>
-                  </div>
-                )}
+                <span style={{ fontWeight: 600 }}>{d.month}</span>
               </div>
+              
+              <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
+                <div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--muted)', marginBottom: 4 }}>Your Numbers</div>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    {(d.scores && d.scores.length > 0 ? d.scores : [0,0,0,0,0]).map((num, idx) => (
+                      <div key={idx} style={{ width: 26, height: 26, borderRadius: '50%', background: 'var(--bg-card2)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 600, color: d.winning.includes(num) ? 'var(--accent)' : 'var(--text)' }}>
+                        {num || '-'}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--muted)', marginBottom: 4 }}>Winning Numbers</div>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    {d.winning.map((num, idx) => (
+                      <div key={idx} style={{ width: 26, height: 26, borderRadius: '50%', background: 'var(--accent-dim)', color: 'var(--accent)', border: '1px solid rgba(212,175,55,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 700 }}>
+                        {num}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div style={{ textAlign: 'right' }}>
+              <div style={{ fontFamily: 'var(--font-head)', fontWeight: 800, fontSize: '1.4rem', color: d.matchCount > 2 ? 'var(--gold)' : 'var(--muted)' }}>
+                {d.match}
+              </div>
+              <div style={{ fontSize: '0.85rem', color: 'var(--text)', fontWeight: 600 }}>{d.prize}</div>
+              
+              {d.matchCount > 2 && (
+                <button className="btn btn-outline btn-sm" style={{ marginTop: 12, padding: '6px 14px' }}>
+                  <Upload size={14} /> Upload Proof
+                </button>
+              )}
             </div>
           </div>
         ))}

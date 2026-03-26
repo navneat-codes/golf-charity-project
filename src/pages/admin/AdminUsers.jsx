@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Search, Filter, Loader2 } from 'lucide-react'
-import { db } from '../../lib/firebase'
-import { collection, query, getDocs, orderBy } from 'firebase/firestore'
+import { firebaseClient } from '../../lib/firebaseClient'
 
 export default function AdminUsers() {
   const [users, setUsers] = useState([])
@@ -14,15 +13,22 @@ export default function AdminUsers() {
     async function fetchData() {
       try {
         // Fetch charities for name mapping
-        const cSnap = await getDocs(query(collection(db, 'charities')))
+        const { data: cSnap, error: cErr } = await firebaseClient.from('charities').select('*')
+        if (cErr) throw cErr
+        
         const cMap = {}
-        cSnap.forEach(d => { cMap[d.id] = d.data().name })
+        if (cSnap) {
+          cSnap.forEach(d => { cMap[d.id] = d.name })
+        }
         setCharities(cMap)
 
-        // Fetch users
-        const uSnap = await getDocs(query(collection(db, 'users'), orderBy('createdAt', 'desc')))
-        const uList = []
-        uSnap.forEach(d => uList.push({ id: d.id, ...d.data() }))
+        // Fetch users and sort locally to avoid missing created_at exclusion
+        const { data: uSnap, error: uErr } = await firebaseClient.from('users').select('*')
+        if (uErr) throw uErr
+        
+        const uList = (uSnap || [])
+          .filter(ud => String(ud.role || 'user').toLowerCase() !== 'admin')
+          .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))
         setUsers(uList)
       } catch (e) {
         console.error(e)
@@ -33,7 +39,7 @@ export default function AdminUsers() {
   }, [])
 
   const filtered = users.filter(u => {
-    const statusLabel = u.isSubscriptionActive ? 'Active' : 'Lapsed'
+    const statusLabel = u.is_subscription_active ? 'Active' : 'Lapsed'
     
     // Safety check just in case name or email is undefined
     const uName = u.name || ''
@@ -81,10 +87,10 @@ export default function AdminUsers() {
           <tbody>
             {filtered.length === 0 && <tr><td colSpan="7" style={{textAlign:'center', color:'var(--muted)', padding:20}}>No users found.</td></tr>}
             {filtered.map((u, i) => {
-              const statusLabel = u.isSubscriptionActive ? 'Active' : 'Lapsed'
+              const statusLabel = u.is_subscription_active ? 'Active' : 'Lapsed'
               const scoresCount = Array.isArray(u.scores) ? u.scores.length : 0
-              const joinDate = u.createdAt ? new Date(u.createdAt).toLocaleDateString() : 'Unknown'
-              const charityName = charities[u.chosenCharityId] || 'Pending'
+              const joinDate = u.created_at ? new Date(u.created_at).toLocaleDateString() : 'Unknown'
+              const charityName = charities[u.active_charity_id] || 'Pending'
               
               return (
                 <tr key={i}>
@@ -96,34 +102,36 @@ export default function AdminUsers() {
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
                         fontWeight: 700, fontSize: '0.8rem', fontFamily: 'var(--font-head)', flexShrink: 0
                       }}>
-                        {(u.name || '?').split(' ').map(n => n?.[0]).join('')}
+                        {u.name?.charAt(0) || '?'}
                       </div>
                       <div>
-                        <div style={{ fontWeight: 500, fontSize: '0.88rem' }}>{u.name || 'Unnamed'}</div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--muted)' }}>{u.email}</div>
+                        <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{u.name}</div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>{u.email}</div>
                       </div>
                     </div>
                   </td>
-                  <td style={{ fontSize: '0.85rem', textTransform: 'capitalize' }}>{u.planType || 'Unknown'}</td>
                   <td>
-                    <span className={`badge ${statusLabel === 'Active' ? 'badge-green' : 'badge-yellow'}`}>
-                      {statusLabel}
-                    </span>
+                    <div style={{ fontSize: '0.82rem', textTransform: 'capitalize' }}>{u.plan_type}</div>
+                    <div style={{ fontSize: '0.75rem', color: u.credits > 0 ? 'var(--accent)' : 'var(--muted)' }}>
+                      {u.credits || 0} credits
+                    </div>
                   </td>
-                  <td style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>{charityName}</td>
+                  <td>
+                    <span className={`badge ${u.is_subscription_active ? 'badge-green' : 'badge-muted'}`}>{statusLabel}</span>
+                  </td>
+                  <td>
+                    <span style={{ fontSize: '0.82rem', fontWeight: 500 }}>{charityName}</span>
+                  </td>
                   <td>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <div style={{ flex: 1, height: 6, background: 'var(--border)', borderRadius: 3, maxWidth: 60 }}>
-                        <div style={{ width: `${(scoresCount / 5) * 100}%`, height: '100%', background: 'var(--accent)', borderRadius: 3 }} />
-                      </div>
-                      <span style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>{scoresCount}/5</span>
+                      {Array.from({length: 5}).map((_, j) => (
+                        <div key={j} style={{ width: 8, height: 8, borderRadius: '50%', background: j < scoresCount ? 'var(--accent)' : 'var(--border)' }} />
+                      ))}
                     </div>
                   </td>
-                  <td style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>{joinDate}</td>
+                  <td style={{ fontSize: '0.85rem' }}>{joinDate}</td>
                   <td>
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      <button className="btn btn-outline btn-sm">View</button>
-                    </div>
+                    <button className="btn btn-ghost btn-sm" style={{ padding: '6px 12px' }}>Edit</button>
                   </td>
                 </tr>
               )

@@ -1,7 +1,7 @@
 import { Outlet, NavLink, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Users, Shuffle, Heart, DollarSign,
-  LogOut, Shield
+  LogOut, Shield, BarChart3
 } from 'lucide-react'
 
 const navItems = [
@@ -10,13 +10,47 @@ const navItems = [
   { to: '/admin/draws', label: 'Draws', icon: Shuffle },
   { to: '/admin/charities', label: 'Charities', icon: Heart },
   { to: '/admin/payouts', label: 'Payouts', icon: DollarSign },
+  { to: '/admin/reports', label: 'Reports', icon: BarChart3 },
 ]
+
+import { useState } from 'react'
+import { Menu, X } from 'lucide-react'
+import { useAuth } from '../contexts/AuthContext'
 
 export default function AdminLayout() {
   const navigate = useNavigate()
+  const [isMobileOpen, setIsMobileOpen] = useState(false)
+  const { userProfile, logout } = useAuth()
+
+  const handleLogout = () => {
+    logout()
+    navigate('/login')
+  }
+
   return (
     <div className="dashboard-layout">
-      <aside className="sidebar">
+      {/* Mobile Header */}
+      <div className="mobile-header">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ width: 28, height: 28, borderRadius: 6, background: 'var(--gold)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Shield size={16} color="#000" />
+          </div>
+          <span style={{ fontFamily: 'var(--font-head)', fontWeight: 800, color: '#fff', fontSize: '1.05rem' }}>GolfDraw Admin</span>
+        </div>
+        <button className="btn btn-ghost btn-sm" style={{ padding: 6 }} onClick={() => setIsMobileOpen(!isMobileOpen)}>
+          {isMobileOpen ? <X size={20} color="#fff" /> : <Menu size={20} color="#fff" />}
+        </button>
+      </div>
+
+      {/* Mobile Overlay */}
+      {isMobileOpen && (
+        <div 
+          onClick={() => setIsMobileOpen(false)} 
+          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 999 }} 
+        />
+      )}
+
+      <aside className={`sidebar ${isMobileOpen ? 'open' : ''}`}>
         {/* Logo */}
         <div style={{ padding: '28px 24px 20px', borderBottom: '1px solid var(--border)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -40,6 +74,7 @@ export default function AdminLayout() {
               key={to}
               to={to}
               end={end}
+              onClick={() => setIsMobileOpen(false)}
               style={({ isActive }) => ({
                 display: 'flex',
                 alignItems: 'center',
@@ -64,7 +99,7 @@ export default function AdminLayout() {
         {/* Logout */}
         <div style={{ padding: '12px', borderTop: '1px solid var(--border)' }}>
           <button
-            onClick={() => navigate('/login')}
+            onClick={handleLogout}
             className="btn btn-outline btn-sm"
             style={{ width: '100%', justifyContent: 'center' }}
           >
@@ -84,7 +119,7 @@ export default function AdminLayout() {
         }}>
           <div>
             <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>Logged in as</div>
-            <div style={{ fontFamily: 'var(--font-head)', fontWeight: 700, fontSize: '1.1rem' }}>Admin User</div>
+            <div style={{ fontFamily: 'var(--font-head)', fontWeight: 700, fontSize: '1.1rem' }}>{userProfile?.name || 'Admin User'}</div>
           </div>
           <span className="badge badge-gold">ADMINISTRATOR</span>
         </div>

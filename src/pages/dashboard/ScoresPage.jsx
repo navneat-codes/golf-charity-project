@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import { Plus, Trash2, CheckCircle, AlertTriangle, Loader2 } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
-import { db } from '../../lib/firebase'
-import { doc, updateDoc } from 'firebase/firestore'
+import { firebaseClient } from '../../lib/firebaseClient'
 
 export default function ScoresPage() {
-  const { userProfile, currentUser } = useAuth()
+  const { userProfile, currentUser, refreshProfile } = useAuth()
   
   // Normalize scores: remove any 0s from old initialization
   const scores = (userProfile?.scores || []).filter(s => typeof s === 'number' && s > 0)
@@ -23,13 +22,14 @@ export default function ScoresPage() {
       // Keep only 5 most recent
       if (updated.length > 5) updated = updated.slice(0, 5)
 
-      await updateDoc(doc(db, 'users', currentUser.uid), {
+      const { error } = await firebaseClient.from('users').update({
         scores: updated
-      })
-      // The local userProfile state will technically be stale until next login or if we artificially mutate it.
-      // But for this simple app, we can just reload the page or update the local state.
-      // Easiest is to force a reload for now to sync perfectly.
-      window.location.reload()
+      }).eq('id', currentUser.uid)
+      
+      if (error) throw error
+      await refreshProfile(currentUser.uid)
+      setNewScore('')
+      setIsUpdating(false)
     } catch (e) {
       console.error(e)
       alert("Failed to save score.")
@@ -41,10 +41,13 @@ export default function ScoresPage() {
     setIsUpdating(true)
     try {
       const updated = scores.filter((_, i) => i !== indexToRemove)
-      await updateDoc(doc(db, 'users', currentUser.uid), {
+      const { error } = await firebaseClient.from('users').update({
         scores: updated
-      })
-      window.location.reload()
+      }).eq('id', currentUser.uid)
+      
+      if (error) throw error
+      await refreshProfile(currentUser.uid)
+      setIsUpdating(false)
     } catch (e) {
       console.error(e)
       alert("Failed to delete score.")

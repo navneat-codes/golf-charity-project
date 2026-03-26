@@ -253,12 +253,41 @@ h1, h2, h3, h4, h5, h6 {
   .grid-3 { grid-template-columns: repeat(2, 1fr); }
   .grid-4 { grid-template-columns: repeat(2, 1fr); }
 }
-@media (max-width: 640px) {
+@media (max-width: 768px) {
   .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
   .section { padding: 64px 0; }
-  .sidebar { width: 100%; position: relative; height: auto; }
-  .main-content { margin-left: 0; }
+  
+  /* Mobile Sidebar Drawer */
+  .sidebar { 
+    transform: translateX(-100%);
+    transition: transform 0.3s ease;
+    z-index: 1000;
+  }
+  .sidebar.open {
+    transform: translateX(0);
+  }
+  
+  .main-content { 
+    margin-left: 0; 
+    padding-top: 60px; /* Offset for mobile header */
+  }
   .dashboard-layout { flex-direction: column; }
+
+  /* Mobile App Bar */
+  .mobile-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 20px;
+    background: var(--primary-dark);
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 998;
+    box-shadow: var(--shadow);
+  }
+}
+@media (min-width: 769px) {
+  .mobile-header { display: none; }
 }
 
 /* ═══════════════════════════════════════════════════════════
