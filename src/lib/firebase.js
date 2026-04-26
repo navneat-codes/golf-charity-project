@@ -4,14 +4,25 @@ import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyCBzphpLVVfPjgO5XGXqxdd3DA-mF6kzhc",
-  authDomain: "golf-charity-project.firebaseapp.com",
-  projectId: "golf-charity-project",
-  storageBucket: "golf-charity-project.firebasestorage.app",
-  messagingSenderId: "853379699487",
-  appId: "1:853379699487:web:07accc1ecea8961422d62a",
-  measurementId: "G-82P1FR96ZX",
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID,
 };
+
+if (
+  !firebaseConfig.apiKey ||
+  !firebaseConfig.authDomain ||
+  !firebaseConfig.projectId ||
+  !firebaseConfig.storageBucket ||
+  !firebaseConfig.messagingSenderId ||
+  !firebaseConfig.appId
+) {
+  throw new Error("Missing Firebase environment variables. Check .env.local");
+}
 
 const app = initializeApp(firebaseConfig);
 
